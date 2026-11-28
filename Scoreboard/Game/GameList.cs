@@ -82,6 +82,7 @@ namespace Scoreboard
             get { return _parent; }
         }
 
+        [System.Xml.Serialization.XmlIgnore]
         public IGameContext Context
         {
             get { return Parent; }
