@@ -58,9 +58,9 @@ namespace Scoreboard
                 {
                     color = Color.FromArgb(0xFF, 0xD3, 0x26, 0x28);
                 }
-                else if (GameEvent.EventType == "Ejection Red Card")
+                else if (GameEvent.EventType == "Black Card")
                 {
-                    color = Color.FromArgb(0xFF, 0xD3, 0x26, 0x28);
+                    color = Color.FromArgb(0xFF, 0x8B, 0x00, 0x00);
                 }
                 else
                 {

@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Interop;
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 
 namespace Scoreboard
 {
@@ -129,6 +130,19 @@ namespace Scoreboard
             }
         }
 
+        private Game _game;
+        public Game Game
+        {
+            get { return _game; }
+            set { _game = value; }
+        }
+
+        private readonly ObservableCollection<string> _receivedCards = new ObservableCollection<string>();
+        public ObservableCollection<string> ReceivedCards
+        {
+            get { return _receivedCards; }
+        }
+
         public Cards()
         {
             InitializeComponent();
@@ -137,8 +151,8 @@ namespace Scoreboard
 
             ReadSettings();
 
-            _cardsList.SelectedIndex = 0;
-            _cardsList.Focus();            
+            _playersList.SelectedIndex = 0;
+            _playersList.Focus();            
         }
 
         private static Object GetItem(ItemCollection list, string value)
@@ -162,7 +176,8 @@ namespace Scoreboard
         {
             Cards cards = new Cards
             {
-                Owner = owner
+                Owner = owner,
+                Game = game
             };
             cards._teamComboBox.Items.Add(game.Team1);
             cards._teamComboBox.Items.Add(game.Team2);
@@ -170,6 +185,8 @@ namespace Scoreboard
             if (!String.IsNullOrWhiteSpace(card)) cards._cardsList.SelectedItem = GetItem(cards._cardsList.Items, card);
             if (!String.IsNullOrWhiteSpace(player)) cards._playersList.SelectedItem = GetItem(cards._playersList.Items, player);
             if (!String.IsNullOrWhiteSpace(infringement)) cards._infringementList.SelectedItem = GetItem(cards._infringementList.Items, infringement);            
+
+            cards.UpdatePlayerCards();
 
             if (cards.ShowDialog() == true && cards.CardSelected)
             {
@@ -208,6 +225,62 @@ namespace Scoreboard
             else if (e.Key == Key.E)
             {
                 _cardsList.SelectedIndex = 3;
+            }
+        }
+
+        private void PlayersList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdatePlayerCards();
+        }
+
+        private void TeamComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdatePlayerCards();
+        }
+
+        private void UpdatePlayerCards()
+        {
+            SetCardIndicator("Green", false);
+            SetCardIndicator("Yellow", false);
+            SetCardIndicator("Red", false);
+            SetCardIndicator("Black", false);
+            ReceivedCards.Clear();
+
+            if (Game == null) return;
+
+            string team = _teamComboBox.SelectedItem as string;
+            string player = Player;
+            if (String.IsNullOrWhiteSpace(team) || String.IsNullOrWhiteSpace(player)) return;
+
+            foreach (GameEvent gameEvent in Game.GameEvents)
+            {
+                if (gameEvent.Team == team && gameEvent.Player == player && IsCardEvent(gameEvent.EventType))
+                {
+                    SetCardIndicator(gameEvent.EventType.Replace(" Card", ""), true);
+                    ReceivedCards.Add("#" + player + " has received a " + gameEvent.EventType);
+                }
+            }
+        }
+
+        private static bool IsCardEvent(string eventType)
+        {
+            return eventType == "Green Card"
+                || eventType == "Yellow Card"
+                || eventType == "Red Card"
+                || eventType == "Black Card";
+        }
+
+        private void SetCardIndicator(string tag, bool visible)
+        {
+            if (GetItem(_cardsList.Items, tag) is ListBoxItem item && item.Content is Grid grid)
+            {
+                foreach (object child in grid.Children)
+                {
+                    if (child is TextBlock textBlock && Equals(textBlock.Tag, "indicator"))
+                    {
+                        textBlock.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                    }
+                }
             }
         }
 

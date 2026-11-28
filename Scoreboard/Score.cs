@@ -1793,13 +1793,16 @@ namespace Scoreboard
                         penaltyDurationSeconds = (int)penaltyDurationTimeSpan.TotalSeconds;
                     }
 
-                    if (team == game.Team1)
+                    if (!card.Equals("Black"))
                     {
-                        Team1Cards.Add(new Card(penaltyDurationSeconds, gameEvent));
-                    }
-                    else
-                    {
-                        Team2Cards.Add(new Card(penaltyDurationSeconds, gameEvent));
+                        if (team == game.Team1)
+                        {
+                            Team1Cards.Add(new Card(penaltyDurationSeconds, gameEvent));
+                        }
+                        else
+                        {
+                            Team2Cards.Add(new Card(penaltyDurationSeconds, gameEvent));
+                        }
                     }
                 }
             }

@@ -72,14 +72,14 @@ public class CardTests
     }
 
     [Fact]
-    public void DisplayColor_ForEjectionRedCard_ReturnsRed()
+    public void DisplayColor_ForBlackCard_ReturnsDarkRed()
     {
-        var card = new Card(60, MakeEvent("Ejection Red Card", "Player", "Team", "Ejected"));
+        var card = new Card(60, MakeEvent("Black Card", "Player", "Team", "Black"));
 
         var color = card.DisplayColor as SolidColorBrush;
 
         color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0xD3, 0x26, 0x28));
+        color!.Color.Should().Be(Color.FromArgb(0xFF, 0x8B, 0x00, 0x00));
     }
 
     [Fact]
