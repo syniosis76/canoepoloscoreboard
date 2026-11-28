@@ -361,10 +361,15 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Utilities\Utilities.csproj" />
+    <ProjectReference Include="..\Scoreboard.Contracts\Scoreboard.Contracts.csproj" />
+    <ProjectReference Include="..\Scoreboard.Messaging\Scoreboard.Messaging.csproj" />
+    <ProjectReference Include="..\Scoreboard.Presentation\Scoreboard.Presentation.csproj" />
+    <ProjectReference Include="..\Scoreboard.Domain\Scoreboard.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
     <PackageReference Include="Microsoft.AspNet.WebApi.Client" Version="6.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="System.ValueTuple" Version="4.6.2" />
     <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.9" />
