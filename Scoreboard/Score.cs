@@ -10,6 +10,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Xml.Serialization;
 using Utilities;
+using Scoreboard.Web;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using Scoreboard.Contracts;

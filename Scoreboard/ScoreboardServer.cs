@@ -6,6 +6,7 @@ using System.Text;
 using System.IO;
 using Utilities;
 using System.Windows;
+using Scoreboard.Web;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.IO.Enumeration;
@@ -30,6 +31,8 @@ namespace Scoreboard
             _contentCache = new Dictionary<string, string>();            
 
             _webServer = new WebServer(score.ServerOptions.Port);
+            _webServer.ConfirmGrantPermission = () => MessageBox.Show("The Scoreboard Server needs permisson to run. Please enter your administrator password to grant permission.", "Scoreboard Server", MessageBoxButton.OKCancel) == MessageBoxResult.OK;
+            _webServer.ShowError = message => MessageBox.Show(message);
 
             _webServer.AddMethod(String.Empty, delegate (HttpListenerRequest request) { return CachedFileContent("index.html"); });            
             _webServer.AddMethod("about", AboutMethod);

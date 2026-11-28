@@ -4,7 +4,7 @@ using System.Linq;
 using System.Net.Sockets;
 using System.Net.NetworkInformation;
 
-namespace Utilities
+namespace Scoreboard.Web
 {
     public class SimpleWebServerOptions : INotifyPropertyChanged
     {
