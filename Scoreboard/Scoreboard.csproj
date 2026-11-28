@@ -10,8 +10,8 @@
     <Product>Tourney Scoreboard</Product>
     <Description>Tourney Scoreboard</Description>
     <Copyright>Copyright © 2026</Copyright>
-    <AssemblyVersion>1.50.1.0</AssemblyVersion>
-    <FileVersion>1.50.1.0</FileVersion>
+    <AssemblyVersion>1.50.2.0</AssemblyVersion>
+    <FileVersion>1.50.2.0</FileVersion>
     <OutputPath>bin\$(Configuration)\</OutputPath>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -27,7 +27,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <StartupObject>Scoreboard.App</StartupObject>
-    <Version>1.50.1</Version>
+    <Version>1.50.2</Version>
     <Authors>verner software</Authors>
     <PackageId>Scoreboard</PackageId>
   </PropertyGroup>
@@ -363,12 +363,12 @@
     <ProjectReference Include="..\Utilities\Utilities.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Google.Apis.Auth" Version="1.75.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
     <PackageReference Include="Microsoft.AspNet.WebApi.Client" Version="6.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="System.ValueTuple" Version="4.6.2" />
     <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.9" />
-    <PackageReference Include="Websocket.Client" Version="5.5.0" />  
+    <PackageReference Include="Websocket.Client" Version="5.5.1" />  
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Properties\Settings.Designer.cs">
