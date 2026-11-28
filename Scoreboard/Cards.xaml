@@ -66,7 +66,7 @@
                                     <Image Source="/Scoreboard;component/images/green_card.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock VerticalAlignment="Center">Green Card</TextBlock>
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" Tag="indicator" Text="&#x25C6;" Foreground="#2E8BE6" FontSize="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed"/>
+                                <Image Grid.Column="1" Tag="indicator" Source="/Scoreboard;component/images/diamond.png" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
                         </ListBoxItem>
                         <ListBoxItem Height="50" Tag="Yellow">
@@ -79,7 +79,7 @@
                                     <Image Source="/Scoreboard;component/images/yellow_card.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock VerticalAlignment="Center">Yellow Card</TextBlock>
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" Tag="indicator" Text="&#x25C6;" Foreground="#2E8BE6" FontSize="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed"/>
+                                <Image Grid.Column="1" Tag="indicator" Source="/Scoreboard;component/images/diamond.png" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
                         </ListBoxItem>
                         <ListBoxItem Height="50" Tag="Red">
@@ -92,7 +92,7 @@
                                     <Image Source="/Scoreboard;component/images/red_card.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock VerticalAlignment="Center">Red Card</TextBlock>
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" Tag="indicator" Text="&#x25C6;" Foreground="#2E8BE6" FontSize="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed"/>
+                                <Image Grid.Column="1" Tag="indicator" Source="/Scoreboard;component/images/diamond.png" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
                         </ListBoxItem>
                         <ListBoxItem Height="50" Tag="Black">
@@ -105,7 +105,7 @@
                                     <Image Source="/Scoreboard;component/images/black_card.png" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock VerticalAlignment="Center">Black Card</TextBlock>
                                 </StackPanel>
-                                <TextBlock Grid.Column="1" Tag="indicator" Text="&#x25C6;" Foreground="#2E8BE6" FontSize="36" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed"/>
+                                <Image Grid.Column="1" Tag="indicator" Source="/Scoreboard;component/images/diamond.png" Width="26" Height="26" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,2,0" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
                             </Grid>
                         </ListBoxItem>
                     </ListBox.Items>
@@ -115,7 +115,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="2,1">
-                                    <TextBlock Text="&#x25C6;" Foreground="#2E8BE6" FontSize="16" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <Image Source="/Scoreboard;component/images/diamond.png" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,4,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <TextBlock Text="{Binding}" VerticalAlignment="Center" FontSize="15"/>
                                 </StackPanel>
                             </DataTemplate>

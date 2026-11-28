@@ -276,9 +276,9 @@ namespace Scoreboard
             {
                 foreach (object child in grid.Children)
                 {
-                    if (child is TextBlock textBlock && Equals(textBlock.Tag, "indicator"))
+                    if (child is FrameworkElement element && Equals(element.Tag, "indicator"))
                     {
-                        textBlock.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                        element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
                     }
                 }
             }
