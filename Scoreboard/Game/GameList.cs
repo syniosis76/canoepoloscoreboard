@@ -147,20 +147,26 @@ namespace Scoreboard
             PitchId = games.PitchId;
         }
 
-        public void SaveGames()
-        {
-            if (Parent != null)
-            {
-                Parent.SaveGames();
-            }
-        }
+        public event EventHandler<Game> Saved;
 
+        public event EventHandler<Game> TourneyApplyRequested;
+
+        private Game _currentGame;
+        [System.Xml.Serialization.XmlIgnore]
         public Game CurrentGame
         {
-            get
-            {
-                return Parent != null ? Parent.CurrentGame : null;
-            }
+            get { return _currentGame; }
+            set { _currentGame = value; }
+        }
+
+        private void OnGameSaved(object sender, Game game)
+        {
+            Saved?.Invoke(this, game);
+        }
+
+        private void OnGameTourneyApplyRequested(object sender, Game game)
+        {
+            TourneyApplyRequested?.Invoke(this, game);
         }
         
         public bool HasPool
@@ -183,6 +189,26 @@ namespace Scoreboard
             base.Add(game);
             game.SetParent(this);
             game.Context = Context;
+            game.Saved += OnGameSaved;
+            game.TourneyApplyRequested += OnGameTourneyApplyRequested;
+        }
+
+        protected override void RemoveItem(int index)
+        {
+            Game game = this[index];
+            game.Saved -= OnGameSaved;
+            game.TourneyApplyRequested -= OnGameTourneyApplyRequested;
+            base.RemoveItem(index);
+        }
+
+        protected override void ClearItems()
+        {
+            foreach (Game game in this)
+            {
+                game.Saved -= OnGameSaved;
+                game.TourneyApplyRequested -= OnGameTourneyApplyRequested;
+            }
+            base.ClearItems();
         }
 
         public void ModifyFollowingTimes(Game game, TimeSpan changeBy, Boolean force)

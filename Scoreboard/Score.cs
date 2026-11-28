@@ -93,8 +93,9 @@ namespace Scoreboard
             {
                 if (_currentGame != value)
                 {                    
-                    _currentGame = value;              
-                    NotifyPropertyChanged("CurrentGame");                    
+                    _currentGame = value;
+                    Games.CurrentGame = value;
+                    NotifyPropertyChanged("CurrentGame");
                     foreach (Game game in Games)
                     {
                         game.NotifyPropertyChanged("IsCurrentGame");
@@ -951,6 +952,8 @@ namespace Scoreboard
             _serverOptions = new SimpleWebServerOptions();
             _tourney = new Tourney(this);
             Games.SetParent(this);
+            Games.Saved += OnGameSaved;
+            Games.TourneyApplyRequested += OnGameTourneyApplyRequested;
             LoadBeep();
             RecordGoalScorers = Properties.Settings.Default.RecordGoalScorers;
             ShowShotClock = Properties.Settings.Default.ShowShotClock;
@@ -978,6 +981,16 @@ namespace Scoreboard
         ~Score()
         {
             DisposeProtoSlave();    
+        }
+
+        private void OnGameSaved(object sender, Game game)
+        {
+            SaveGames();
+        }
+
+        private void OnGameTourneyApplyRequested(object sender, Game game)
+        {
+            Tourney.ApplyGame(game);
         }
 
         public void Initialise()

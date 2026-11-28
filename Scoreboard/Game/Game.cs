@@ -50,13 +50,9 @@ namespace Scoreboard
 
         #endregion
 
-        public void SaveGames()
-        {
-            if (Parent != null)
-            {
-                Parent.SaveGames();
-            }
-        }
+        public event EventHandler<Game> Saved;
+
+        public event EventHandler<Game> TourneyApplyRequested;
 
         public void ModifyTimes(TimeSpan changeBy)
         {
@@ -367,10 +363,7 @@ namespace Scoreboard
                     {
                         Result = GameResult.Draw;
                     }
-                    if (Parent != null && Parent.Parent != null)
-                    {
-                        Parent.Parent.Tourney.ApplyGame(this);
-                    }
+                    TourneyApplyRequested?.Invoke(this, this);
                 }
                 else
                 {
@@ -488,10 +481,10 @@ namespace Scoreboard
             GameEvent gameEvent = new GameEvent(DateTime.Now, eventType, team, player, notes);
             GameEvents.Add(gameEvent);
             FilterGameEvents();            
-            SaveGames();
+            Saved?.Invoke(this, this);
             if (apply)
             {
-                Parent?.Parent?.Tourney?.ApplyGame(this);
+                TourneyApplyRequested?.Invoke(this, this);
             }
             return gameEvent;
         }
