@@ -53,7 +53,7 @@ public class GameSerializationTests
         GameList restored;
         using (var reader = new StringReader(xml))
         {
-            restored = (GameList)serializer.Deserialize(reader);
+            restored = (GameList)serializer.Deserialize(reader)!;
         }
 
         restored.Should().HaveCount(1);
