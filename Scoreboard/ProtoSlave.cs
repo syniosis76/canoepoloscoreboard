@@ -226,12 +226,7 @@ namespace Scoreboard
 
           if (game.Periods.CurrentPeriod != null)
           {
-              IGameDisplay timeGame = game;
-              if (game.Parent != null && game.Parent.Parent != null && game.Parent.Parent.CurrentGame != null)
-              {
-                timeGame = game.Parent.Parent.CurrentGame;
-              }
-              TimeSpan? timeRemaining = timeGame?.Periods?.CurrentPeriod?.TimeRemaining;
+              TimeSpan? timeRemaining = game.Context?.TimeRemaining ?? game.Periods?.CurrentPeriod?.TimeRemaining;
               if (timeRemaining.HasValue)
               {
                 minutes = timeRemaining.Value.Minutes;
@@ -247,9 +242,9 @@ namespace Scoreboard
               }
           }
 
-          if (game.Parent != null && game.Parent.Parent != null)
+          if (game.Context != null)
           {
-              shotSeconds = game.Parent.Parent.ShotDisplayTime;
+              shotSeconds = game.Context.ShotDisplayTime;
           }
 
           team1Score = $"{game.Team1Score}";

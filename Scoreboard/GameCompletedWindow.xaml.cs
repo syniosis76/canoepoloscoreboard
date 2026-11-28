@@ -44,14 +44,7 @@ namespace Scoreboard
             set
             {
                 _completedGame = value;
-                if (_completedGame.Parent != null)
-                {
-                    _score = _completedGame.Parent.Parent;
-                }
-                else
-                {
-                    _score = null;
-                }
+                _score = _completedGame.Context as Score;
                 NotifyPropertyChanged("CompletedGame");
                 NotifyPropertyChanged("Score");
             }

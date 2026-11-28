@@ -75,25 +75,19 @@ namespace Scoreboard
 
         #region Parent
 
-        private Score _parent;
-        [System.Xml.Serialization.XmlIgnore]
-        public Score Parent
-        {
-            get { return _parent; }
-        }
-
+        private IGameContext _context;
         [System.Xml.Serialization.XmlIgnore]
         public IGameContext Context
         {
-            get { return Parent; }
+            get { return _context; }
         }
 
-        public void SetParent(Score parent)
+        public void SetContext(IGameContext context)
         {
-            _parent = parent;
+            _context = context;
             foreach (Game game in this)
             {
-                game.Context = Context;
+                game.Context = context;
             }
         }
 
@@ -215,7 +209,7 @@ namespace Scoreboard
         {
             Game previousGame = game;
             int gameIndex = game == null ? -1 : IndexOf(game);
-            TimeSpan minimumTimeBetweenGames = Score.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);            
+            TimeSpan minimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);            
 
             foreach (Game gameItem in this.Skip(gameIndex + 1))
             {
