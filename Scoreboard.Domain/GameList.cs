@@ -82,6 +82,9 @@ namespace Scoreboard
             get { return _context; }
         }
 
+        [System.Xml.Serialization.XmlIgnore]
+        public TimeSpan MinimumTimeBetweenGames { get; set; }
+
         public void SetContext(IGameContext context)
         {
             _context = context;
@@ -209,7 +212,7 @@ namespace Scoreboard
         {
             Game previousGame = game;
             int gameIndex = game == null ? -1 : IndexOf(game);
-            TimeSpan minimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);            
+            TimeSpan minimumTimeBetweenGames = MinimumTimeBetweenGames;            
 
             foreach (Game gameItem in this.Skip(gameIndex + 1))
             {

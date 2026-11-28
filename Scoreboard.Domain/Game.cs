@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -582,7 +582,7 @@ namespace Scoreboard
             {
                 result.Append(", \"period\": \"" + Periods.CurrentPeriod.Name + "\"");
                 result.Append(", \"periodIsActive\": \"" + (Periods.CurrentPeriod.Status == GamePeriodStatus.Active ? "1" : "0") + "\"");
-                result.Append(", \"timeRemaining\": \"" + GameTimeConverter.ToString(Periods.CurrentPeriod.TimeRemaining) + "\"");                
+                result.Append(", \"timeRemaining\": \"" + TimeParsing.ToString(Periods.CurrentPeriod.TimeRemaining) + "\"");                
             }
             else
             {
@@ -592,7 +592,7 @@ namespace Scoreboard
             }
             if (MainTimeRemaining != null)
             {
-                result.Append(", \"mainTimeRemaining\": \"" + GameTimeConverter.ToString(MainTimeRemaining.Value) + "\"");                
+                result.Append(", \"mainTimeRemaining\": \"" + TimeParsing.ToString(MainTimeRemaining.Value) + "\"");                
             }
             else
             {
@@ -653,7 +653,7 @@ namespace Scoreboard
                 }
                 else
                 {
-                    return GameTimeConverter.ToString(Periods.CurrentPeriod.TimeRemaining);
+                    return TimeParsing.ToString(Periods.CurrentPeriod.TimeRemaining);
                 }
             }
         }

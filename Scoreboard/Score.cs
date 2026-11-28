@@ -952,6 +952,7 @@ namespace Scoreboard
             _serverOptions = new SimpleWebServerOptions();
             _tourney = new Tourney(this);
             Games.SetContext(this);
+            Games.MinimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);
             Games.Saved += OnGameSaved;
             Games.TourneyApplyRequested += OnGameTourneyApplyRequested;
             LoadBeep();
