@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.ComponentModel;
-using System.Windows.Media;
 
 namespace Scoreboard
 {
@@ -23,7 +18,7 @@ namespace Scoreboard
         }
 
         #endregion
-               
+
         private int _time;
         public int Time
         {
@@ -36,37 +31,35 @@ namespace Scoreboard
                 if (_time != value)
                 {
                     _time = value;
-                    NotifyPropertyChanged("Time");  
+                    NotifyPropertyChanged("Time");
                 }
             }
         }
 
-        public Brush DisplayColor
+        public CardColor DisplayColor
         {
             get
             {
-                Color color;
                 if (GameEvent.EventType == "Green Card")
                 {
-                    color = Color.FromArgb(0xFF, 0x3A, 0xC8, 0x2B);
+                    return CardColor.Green;
                 }
                 else if (GameEvent.EventType == "Yellow Card")
                 {
-                    color = Color.FromArgb(0xFF, 0xF7, 0xCA, 0x16);
+                    return CardColor.Yellow;
                 }
                 else if (GameEvent.EventType == "Red Card")
                 {
-                    color = Color.FromArgb(0xFF, 0xD3, 0x26, 0x28);
+                    return CardColor.Red;
                 }
                 else if (GameEvent.EventType == "Black Card")
                 {
-                    color = Color.FromArgb(0xFF, 0x8B, 0x00, 0x00);
+                    return CardColor.Black;
                 }
                 else
                 {
-                    color = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+                    return CardColor.None;
                 }
-                return new SolidColorBrush(color);
             }
         }
 
