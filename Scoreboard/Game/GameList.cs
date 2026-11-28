@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Xml;
 using System.Xml.Serialization;
 using System.Xml.Schema;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
@@ -81,9 +82,18 @@ namespace Scoreboard
             get { return _parent; }
         }
 
+        public IGameContext Context
+        {
+            get { return Parent; }
+        }
+
         public void SetParent(Score parent)
         {
             _parent = parent;
+            foreach (Game game in this)
+            {
+                game.Context = Context;
+            }
         }
 
         #endregion               
@@ -171,6 +181,7 @@ namespace Scoreboard
         {
             base.Add(game);
             game.SetParent(this);
+            game.Context = Context;
         }
 
         public void ModifyFollowingTimes(Game game, TimeSpan changeBy, Boolean force)

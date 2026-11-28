@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.ComponentModel;
 using System.Windows;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {    
@@ -37,6 +38,14 @@ namespace Scoreboard
         {
             _parent = parent;
             Periods.SetParent(this);
+        }
+
+        private IGameContext _context;
+        [System.Xml.Serialization.XmlIgnore]
+        public IGameContext Context
+        {
+            get { return _context; }
+            set { _context = value; }
         }
 
         #endregion
@@ -427,9 +436,9 @@ namespace Scoreboard
         {
             get
             {
-                if (Parent != null && Parent.Parent != null)
+                if (Context != null)
                 {
-                    return Parent.Parent.TimeRemaining;
+                    return Context.TimeRemaining;
                 }
                 return null;
             }
@@ -597,11 +606,11 @@ namespace Scoreboard
             {
                 result.Append(", \"mainTimeRemaining\": \"0:00\"");
             }
-            if (Parent != null && Parent.Parent != null)
+            if (Context != null)
             {
-                result.Append(", \"shotClockTime\": \"" + Parent.Parent.ShotTime.ToString() + "\"");
-                result.Append(", \"shotClockDisplayTime\": \"" + Parent.Parent.ShotDisplayTime.ToString("00") + "\"");
-                result.Append(", \"showShotClock\": \"" + (Parent.Parent.ShowShotClock ? "1" : "0") + "\"");
+                result.Append(", \"shotClockTime\": \"" + Context.ShotTime.ToString() + "\"");
+                result.Append(", \"shotClockDisplayTime\": \"" + Context.ShotDisplayTime.ToString("00") + "\"");
+                result.Append(", \"showShotClock\": \"" + (Context.ShowShotClock ? "1" : "0") + "\"");
             }
             else
             {

@@ -12,10 +12,11 @@ using System.Xml.Serialization;
 using Utilities;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
-    public class Score: INotifyPropertyChanged
+    public class Score: INotifyPropertyChanged, IGameContext
     {
         #region INotifyPropertyChanged
 
