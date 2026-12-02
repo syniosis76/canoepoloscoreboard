@@ -1,4 +1,4 @@
-﻿using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
@@ -11,17 +11,17 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
 
-namespace Scoreboard
+namespace Scoreboard.Tourney
 {
     public class Tourney
     {
         private static HttpClient _httpClient = new HttpClient();
 
         private readonly string _baseUrl = null;
-        private Window _owner = null;
-        private readonly Score _score = null;
+        private readonly IGamesImport _games;
+        private readonly ITourneySettings _settings;
+        private readonly ITourneyUi _ui;
 
         private readonly Queue<Game> _uploadQueue = new Queue<Game>();
 
@@ -46,12 +46,16 @@ namespace Scoreboard
         private string _googleToken;
         public string GoogleToken { get { return _googleToken; } }
 
-        public Tourney(Score score)
+        public Tourney(IGamesImport games, ITourneySettings settings, ITourneyUi ui)
         {
+            _games = games;
+            _settings = settings;
+            _ui = ui;
+
             #if DEBUG
                 _baseUrl = "http://localhost:8000";
             #else
-                _baseUrl = Properties.Settings.Default.TourneyUrl;
+                _baseUrl = settings.TourneyUrl;
             #endif                        
 
             if (Tourney._httpClient == null)
@@ -61,18 +65,16 @@ namespace Scoreboard
                     Timeout = TimeSpan.FromSeconds(20)
                 };
             }
-            _score = score;            
         }
 
-        public void LoadGames(Window owner)
+        public void LoadGames()
         {
-            _owner = owner;
             SelectPitchAndAddGames();
         }
 
         public void ApplyGame(Game game, bool send = true)
         {
-            if (!String.IsNullOrWhiteSpace(_score.Games.PitchId))
+            if (!String.IsNullOrWhiteSpace(_games.Games.PitchId))
             {                
                 if (!_uploadQueue.Contains(game))
                 {
@@ -93,7 +95,7 @@ namespace Scoreboard
 
         public void ProcessQueue()
         {
-            if (!String.IsNullOrWhiteSpace(_score.Games.PitchId) && !_queueIsProcessing)
+            if (!String.IsNullOrWhiteSpace(_games.Games.PitchId) && !_queueIsProcessing)
             {
                 if (_uploadQueue.Count > 0)
                 {
@@ -113,7 +115,7 @@ namespace Scoreboard
             else
             {
                 Game game = _uploadQueue.Peek();
-                string url = _baseUrl + "/data/tournament/" + _score.Games.TournamentId + "/date/" + _score.Games.GameDateId + "/pitch/" + _score.Games.PitchId + "/game/" + game.Id;
+                string url = _baseUrl + "/data/tournament/" + _games.Games.TournamentId + "/date/" + _games.Games.GameDateId + "/pitch/" + _games.Games.PitchId + "/game/" + game.Id;
                 AddEvent($"Uploading Game {game.Team1} vs {game.Team2}");
                 string gameJson = GetGameJson(game);
                 HttpStatusCode statusCode = HttpStatusCode.Unused;
@@ -163,9 +165,9 @@ namespace Scoreboard
 
         public void RefreshAuthentication()
         {
-            if (!String.IsNullOrEmpty(Properties.Settings.Default.GoogleJwt))
+            if (!String.IsNullOrEmpty(_settings.GoogleJwt))
             {
-                var googleJwt = Properties.Settings.Default.GoogleJwt;
+                var googleJwt = _settings.GoogleJwt;
 
                 if (ValidateJwt(googleJwt))                
                 {    
@@ -202,8 +204,8 @@ namespace Scoreboard
 
                     _authenticated = true;
                     _googleToken = googleJwt;
-                    Properties.Settings.Default.GoogleJwt = _googleToken;                    
-                    Properties.Settings.Default.Save();
+                    _settings.GoogleJwt = _googleToken;                    
+                    _settings.Save();
                     SetAuthenticationHeaders();  
                 }
             }
@@ -213,8 +215,8 @@ namespace Scoreboard
         {
             _authenticated = false;
             _googleToken = null;
-            Properties.Settings.Default.GoogleJwt = "";
-            Properties.Settings.Default.Save();
+            _settings.GoogleJwt = "";
+            _settings.Save();
 
             _httpClient.DefaultRequestHeaders.Authorization = null;
         }
@@ -278,19 +280,19 @@ namespace Scoreboard
             //newGame.Team2Points = (int)game["team2Points"];                                   
         }
 
-        private static Game CreateFromTourneyGame(string gameTime, JObject game)
+        private Game CreateFromTourneyGame(string gameTime, JObject game)
         {
             Game newGame = new Game();
             ApplyToGame(game, newGame);
 
-            DateTime startTime = Score.ParseTime(gameTime);
+            DateTime startTime = TimeParsing.ParseTime(gameTime);
 
-            if (!int.TryParse(Properties.Settings.Default.NumberOfPeriods, out int numberOfPeriods))
+            if (!int.TryParse(_settings.NumberOfPeriods, out int numberOfPeriods))
             {
                 numberOfPeriods = 2;
             }
-            TimeSpan periodDuration = Score.ParseTimeSpan(Properties.Settings.Default.PeriodDuration);
-            TimeSpan intervalDuration = Score.ParseTimeSpan(Properties.Settings.Default.IntervalDuration);
+            TimeSpan periodDuration = TimeParsing.ParseTimeSpan(_settings.PeriodDuration);
+            TimeSpan intervalDuration = TimeParsing.ParseTimeSpan(_settings.IntervalDuration);
 
             for (int period = 1; period <= numberOfPeriods; period++)
             {
@@ -323,7 +325,7 @@ namespace Scoreboard
                 if (_authenticated)
                 {
                     // List Tournaments
-                    ProcessingWindow.ShowProcessing(_owner, "Listing Tournaments...");
+                    _ui.ShowProcessing("Listing Tournaments...");
 
                     BackgroundWorker listWorker = new BackgroundWorker();
                     listWorker.DoWork += delegate {
@@ -331,41 +333,37 @@ namespace Scoreboard
                     };
                     listWorker.RunWorkerCompleted += delegate
                     {
-                        ProcessingWindow.HideProcessing();
+                        _ui.HideProcessing();
                         if (_tournaments != null)
                         {
                             SelectTournament();
                         }
                         else
                         {
-                            MessageBox.Show("Unable to list Tournaments.");
+                            _ui.ShowMessage("Unable to list Tournaments.");
                         }
                     };
                     listWorker.RunWorkerAsync();
                 }
-                ProcessingWindow.HideProcessing();
+                _ui.HideProcessing();
             };
             authenticateWorker.RunWorkerAsync();                        
         }
 
         private void SelectTournament()
         {
-            SelectListWindow selectListWindow = new SelectListWindow
-            {
-                Owner = _owner,
-                Title = "Select Tournament"
-            };
-
+            List<TourneySelectItem> items = new List<TourneySelectItem>();
             foreach (JObject tournament in _tournaments["tournaments"])
             {
-                selectListWindow.Items.Add(new SelectItem((string)(tournament["id"]["value"]), (string)tournament["name"]));
-            }                
+                items.Add(new TourneySelectItem((string)(tournament["id"]["value"]), (string)tournament["name"]));
+            }
 
-            if (selectListWindow.ShowDialog() == true)
+            string selectedId = _ui.Select("Select Tournament", items, false);
+            if (selectedId != null)
             {
-                _tournamentId = selectListWindow.SelectedId;
+                _tournamentId = selectedId;
 
-                ProcessingWindow.ShowProcessing(_owner, "Listing Games...");
+                _ui.ShowProcessing("Listing Games...");
 
                 // List Pitches
                 BackgroundWorker worker = new BackgroundWorker();
@@ -374,14 +372,14 @@ namespace Scoreboard
                 };
                 worker.RunWorkerCompleted += delegate
                 {
-                    ProcessingWindow.HideProcessing();
+                    _ui.HideProcessing();
                     if (_tournament != null)
                     {
                         SelectPitch();
                     }
                     else
                     {
-                        MessageBox.Show("Unable to list Games.");
+                        _ui.ShowMessage("Unable to list Games.");
                     }
                 };
                 worker.RunWorkerAsync();
@@ -390,26 +388,21 @@ namespace Scoreboard
 
         public void SelectPitch()
         {
-            SelectListWindow selectListWindow = new SelectListWindow
-            {
-                Owner = _owner,
-                Title = "Select Pitch",
-                Score = _score,
-                ShowGameDefaults = true
-            };
+            List<TourneySelectItem> items = new List<TourneySelectItem>();
 
             foreach (JObject gameDate in _tournament["gameDates"])
             {
                 string gameDateName = ((DateTime)(gameDate["date"]["value"])).ToString("ddd MMM dd yyyy");
                 foreach (JObject pitch in gameDate["pitches"])
                 {
-                    selectListWindow.Items.Add(new SelectItem((string)(pitch["id"]["value"]), gameDateName + " " + (string)pitch["name"]));
+                    items.Add(new TourneySelectItem((string)(pitch["id"]["value"]), gameDateName + " " + (string)pitch["name"]));
                 }
             }
 
-            if (selectListWindow.ShowDialog() == true)
+            string selectedId = _ui.Select("Select Pitch", items, true);
+            if (selectedId != null)
             {
-                _pitchId = selectListWindow.SelectedId;
+                _pitchId = selectedId;
 
                 foreach (JObject gameDate in _tournament["gameDates"])
                 {
@@ -459,11 +452,11 @@ namespace Scoreboard
             }
 
             ClearQueue();
-            _score.Games.ClearGames();
-            _score.Games.TournamentId = _tournamentId;
-            _score.Games.GameDateId = _gameDateId;
-            _score.Games.PitchId = _pitchId;
-            _score.AddGames(newGames);
+            _games.Games.ClearGames();
+            _games.Games.TournamentId = _tournamentId;
+            _games.Games.GameDateId = _gameDateId;
+            _games.Games.PitchId = _pitchId;
+            _games.AddGames(newGames);
         }
 
         public static string GetGameJson(Game game)
@@ -535,25 +528,25 @@ namespace Scoreboard
 
         public void UpdateGameDetails()
         {
-            if (!String.IsNullOrWhiteSpace(_score.Games.PitchId))
+            if (!String.IsNullOrWhiteSpace(_games.Games.PitchId))
             {
                 JObject tournament = null;
                 BackgroundWorker worker = new BackgroundWorker();
                 worker.DoWork += delegate
                 {
-                    tournament = GetRequestAsJObject("/data/tournament/" + _score.Games.TournamentId);
+                    tournament = GetRequestAsJObject("/data/tournament/" + _games.Games.TournamentId);
                 };
                 worker.RunWorkerCompleted += delegate
                 {
                     if (tournament != null)
                     {
-                        JObject pitch = GetPitch(tournament, _score.Games.PitchId);
+                        JObject pitch = GetPitch(tournament, _games.Games.PitchId);
                         if (pitch != null)
                         {
                             JArray games = (JArray)pitch["games"];
                             foreach (JObject gameObject in games)
                             {
-                                Game game = _score.Games.GetGameById((string)gameObject["id"]["value"]);
+                                Game game = _games.Games.GetGameById((string)gameObject["id"]["value"]);
                                 if (game != null)
                                 {
                                     ApplyToGame(gameObject, game);

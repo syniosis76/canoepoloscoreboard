@@ -448,7 +448,7 @@ namespace Scoreboard
 
         protected void LoadGamesFromTourney()
         {
-            Score.Tourney.LoadGames(this);
+            Score.Tourney.LoadGames();
         }
 
         private void LoadGamesClick(object sender, RoutedEventArgs e)

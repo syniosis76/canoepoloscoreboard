@@ -12,13 +12,15 @@ using System.Xml.Serialization;
 using Utilities;
 using Scoreboard.Web;
 using Scoreboard.Proto;
+using Scoreboard.Tourney;
+using TourneyType = Scoreboard.Tourney.Tourney;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
-    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext
+    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext, IGamesImport
     {
         #region INotifyPropertyChanged
 
@@ -765,8 +767,8 @@ namespace Scoreboard
             }
         }
 
-        private readonly Tourney _tourney;
-        public Tourney Tourney { get { return _tourney; } }
+        private readonly TourneyType _tourney;
+        public TourneyType Tourney { get { return _tourney; } }
 
         public void ResetShotTime()
         {
@@ -972,7 +974,7 @@ namespace Scoreboard
             _timeService = timeService;
             _games = new GameList();
             _serverOptions = new SimpleWebServerOptions();
-            _tourney = new Tourney(this);
+            _tourney = new TourneyType(this, new WpfTourneySettings(), new WpfTourneyUi(this));
             Games.SetContext(this);
             Games.MinimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);
             Games.Saved += OnGameSaved;
