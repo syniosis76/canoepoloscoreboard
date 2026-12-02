@@ -1603,31 +1603,8 @@ namespace Scoreboard
 
                     if (CurrentGame.Periods.CurrentPeriod != null && CurrentGame.Periods.CurrentPeriod.Status == GamePeriodStatus.Active)
                     {
-                        for (int i = Team1Cards.Count - 1; i >= 0; i--)
-                        {
-                            Card card = Team1Cards[i];
-                            if (card.Time > 0)
-                            {
-                                card.Time--;
-                            }
-                            else 
-                            {
-                                Team1Cards.Remove(card);
-                            }
-                        }
-
-                        for (int i = Team2Cards.Count - 1; i >= 0; i--)
-                        {
-                            Card card = Team2Cards[i];
-                            if (card.Time > 0)
-                            {
-                                card.Time--;
-                            }
-                            else
-                            {
-                                Team2Cards.Remove(card);
-                            }
-                        }
+                        CardTimer.Tick(Team1Cards);
+                        CardTimer.Tick(Team2Cards);
                     }
 
                     if (remaining.TotalMilliseconds <= 0)
