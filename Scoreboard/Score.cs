@@ -12,6 +12,7 @@ using System.Xml.Serialization;
 using Utilities;
 using Scoreboard.Web;
 using Scoreboard.Proto;
+using Scoreboard.Audio;
 using Scoreboard.Tourney;
 using TourneyType = Scoreboard.Tourney.Tourney;
 using System.Windows.Input;
@@ -915,9 +916,7 @@ namespace Scoreboard
 
         private readonly ITimeService _timeService;
 
-        private SoundPlayer _beep;
-        private SoundPlayer _beepEnd;
-        private SoundPlayer _shotClockEnd;
+        private readonly IAudio _audio;
 
         private bool _paused = false;
         public bool Paused
@@ -979,7 +978,7 @@ namespace Scoreboard
             Games.MinimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);
             Games.Saved += OnGameSaved;
             Games.TourneyApplyRequested += OnGameTourneyApplyRequested;
-            LoadBeep();
+            _audio = new GameAudio();
             RecordGoalScorers = Properties.Settings.Default.RecordGoalScorers;
             ShowShotClock = Properties.Settings.Default.ShowShotClock;
             ShotClockTimeLimit = Properties.Settings.Default.ShotClockTimeLimit;
@@ -1664,7 +1663,7 @@ namespace Scoreboard
                             {
                                 _decrementShotTime = false;                                
                                 _protoSlave?.PlaySiren();
-                                _shotClockEnd.Play();
+                                _audio.PlayShotClockEnd();
                                 if (CurrentGame != null)
                                 {
                                     CurrentGame.LogEvent("Shot Elapsed", false);
@@ -1701,17 +1700,6 @@ namespace Scoreboard
             }
         }
 
-        protected void LoadBeep()
-        {
-            string soundDirectory = Path.Combine(AppContext.BaseDirectory, "sounds");
-            _beep = new SoundPlayer(Path.Combine(soundDirectory, "beep.wav"));
-            _beep.LoadAsync();
-            _beepEnd = new SoundPlayer(Path.Combine(soundDirectory, "beep_end.wav"));
-            _beepEnd.LoadAsync();
-            _shotClockEnd = new SoundPlayer(Path.Combine(soundDirectory, "shot_clock_end.wav"));
-            _shotClockEnd.LoadAsync();
-        }
-
         protected void Beep(bool longBeep)
         {
             if (!Paused && CurrentGame != null && !CurrentGame.HasEnded
@@ -1720,11 +1708,11 @@ namespace Scoreboard
                 if (longBeep)
                 {                                        
                     _protoSlave?.PlaySiren();
-                    _beepEnd.Play();                    
+                    _audio.Beep(true);
                 }
                 else
                 {                                        
-                    _beep.Play();                    
+                    _audio.Beep(false);
                 }
             }
         }
