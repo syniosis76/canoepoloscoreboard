@@ -676,6 +676,7 @@ namespace Scoreboard
         }
 
         private readonly ShotClock _shotClock;
+        private readonly GameRuntime _gameRuntime;
 
         public int ShotTime
         {
@@ -969,6 +970,7 @@ namespace Scoreboard
             RecordGoalScorers = Properties.Settings.Default.RecordGoalScorers;
             ShowShotClock = Properties.Settings.Default.ShowShotClock;
             _shotClock = new ShotClock(Properties.Settings.Default.ShotClockTimeLimit);
+            _gameRuntime = new GameRuntime(_shotClock);
             ShotClockTimeLimit = Properties.Settings.Default.ShotClockTimeLimit;
             ShortShotClockTimeLimit = Properties.Settings.Default.ShortShotClockTimeLimit;
             ShowShortShotClock = Properties.Settings.Default.ShowShortShotClock;
@@ -1566,67 +1568,44 @@ namespace Scoreboard
 
             SetupCurrentOrEndedGame();
 
-            if (!Paused)
-            {                                
-                if (CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null)
+            if (!Paused && CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null)
+            {
+                GameTickResult tick = _gameRuntime.Tick(CurrentGame, now, Team1Cards, Team2Cards);
+
+                if (tick.ShotClockChanged)
                 {
-                    CurrentGame.Periods.CurrentPeriod.UpdatePeriod(now);
-
-                    TimeSpan remaining = CurrentGame.Periods.CurrentPeriod.TimeRemaining;
-
-                    int oldShotTime = ShotTime;
-                    if (_shotClock.IsRunning)
-                    {
-                        ShotTime--;
-                    }
-                    else
-                    {
-                        // For when game time is less than shot time.
-                        NotifyPropertyChanged("ShotDisplayTime");
-                    }
-
-                    if (CurrentGame.Periods.CurrentPeriod != null && CurrentGame.Periods.CurrentPeriod.Status == GamePeriodStatus.Active)
-                    {
-                        CardTimer.Tick(Team1Cards);
-                        CardTimer.Tick(Team2Cards);
-                    }
-
-                    if (remaining.TotalMilliseconds <= 0)
-                    {
-                        if (CurrentGame.HasEnded)
-                        {
-                            CurrentGame.CalculateResult();
-                            ShowGameCompleted(CurrentGame, GetNextGame());
-                            NextGame(true);
-                        }
-                        else
-                        {
-                            NextPosition();
-                        }
-                    }
-                    else
-                    {
-                        if (remaining.Minutes == 0 && remaining.Seconds >= 0 && remaining.Seconds <= 4)
-                        {
-                            Beep(remaining.Seconds == 0);
-                        }
-                        else if (oldShotTime != ShotTime)
-                        {
-                            if (oldShotTime == 1 && ShotTime == 0)
-                            {
-                                _shotClock.SetRunning(false);
-                                _protoSlave?.PlaySiren();
-                                _audio.PlayShotClockEnd();
-                                if (CurrentGame != null)
-                                {
-                                    CurrentGame.LogEvent("Shot Elapsed", false);
-                                }
-                            }
-                        }
-                    }
-
-                    GameCompletedWindow.StaticTick();
+                    NotifyPropertyChanged("ShotTime");
+                    NotifyPropertyChanged("ShotDisplayTime");
+                    ShowOrHideShotClock();
                 }
+                else if (!_shotClock.IsRunning)
+                {
+                    // For when game time is less than shot time.
+                    NotifyPropertyChanged("ShotDisplayTime");
+                }
+
+                if (tick.Outcome == GameTickOutcome.GameEnded)
+                {
+                    CurrentGame.CalculateResult();
+                    ShowGameCompleted(CurrentGame, GetNextGame());
+                    NextGame(true);
+                }
+                else if (tick.Outcome == GameTickOutcome.PeriodEnded)
+                {
+                    NextPosition();
+                }
+                else if (tick.Beep)
+                {
+                    Beep(tick.LongBeep);
+                }
+                else if (tick.ShotClockExpired)
+                {
+                    _protoSlave?.PlaySiren();
+                    _audio.PlayShotClockEnd();
+                    CurrentGame.LogEvent("Shot Elapsed", false);
+                }
+
+                GameCompletedWindow.StaticTick();
             }
 
             SendGame(false);
