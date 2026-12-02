@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\Scoreboard.Contracts\Scoreboard.Contracts.csproj" />
     <ProjectReference Include="..\..\Scoreboard.Messaging\Scoreboard.Messaging.csproj" />
     <ProjectReference Include="..\..\Scoreboard.Presentation\Scoreboard.Presentation.csproj" />
+    <ProjectReference Include="..\..\Scoreboard.ViewModels\Scoreboard.ViewModels.csproj" />
   </ItemGroup>
 
   <ItemGroup>

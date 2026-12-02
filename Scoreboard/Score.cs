@@ -24,7 +24,7 @@ using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
-    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext, IGamesImport
+    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext, IGamesImport, IGameCommands
     {
         #region INotifyPropertyChanged
 
@@ -70,6 +70,60 @@ namespace Scoreboard
         void IScoreboardServerContext.Team2Goal(string player)
         {
             Team2Goal(player);
+        }
+
+        void IGameCommands.TeamGoal(bool team1)
+        {
+            if (team1)
+            {
+                Team1Goal(null);
+            }
+            else
+            {
+                Team2Goal(null);
+            }
+        }
+
+        void IGameCommands.TeamNoGoal(bool team1)
+        {
+            if (team1)
+            {
+                Team1NoGoal();
+            }
+            else
+            {
+                Team2NoGoal();
+            }
+        }
+
+        void IGameCommands.TogglePause()
+        {
+            PauseResume();
+        }
+
+        void IGameCommands.PauseResumeShotClock()
+        {
+            PauseResumeShotTime();
+        }
+
+        void IGameCommands.ResetShotClock()
+        {
+            ResetShotTime();
+        }
+
+        void IGameCommands.ResetResumeShotClock()
+        {
+            ResetResumeShotTime();
+        }
+
+        void IGameCommands.IncrementShotTime()
+        {
+            IncrementShotTime();
+        }
+
+        void IGameCommands.DecrementShotTime()
+        {
+            DecrementShotTime();
         }
 
         private Visibility _poolIsVisible;
