@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Configuration;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Scoreboard.Messaging;
 
 namespace Scoreboard
 {
@@ -11,9 +13,15 @@ namespace Scoreboard
     /// </summary>
     public partial class App : Application
     {
+        public static IServiceProvider Services { get; private set; }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            ServiceCollection services = new ServiceCollection();
+            services.AddScoreboardMediator();
+            Services = services.BuildServiceProvider();
 
             Application.Current.DispatcherUnhandledException += App_DispatcherUnhandledException;
 

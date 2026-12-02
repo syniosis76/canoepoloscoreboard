@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Xml;
 using System.Xml.Serialization;
 using System.Xml.Schema;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
@@ -74,16 +75,23 @@ namespace Scoreboard
 
         #region Parent
 
-        private Score _parent;
+        private IGameContext _context;
         [System.Xml.Serialization.XmlIgnore]
-        public Score Parent
+        public IGameContext Context
         {
-            get { return _parent; }
+            get { return _context; }
         }
 
-        public void SetParent(Score parent)
+        [System.Xml.Serialization.XmlIgnore]
+        public TimeSpan MinimumTimeBetweenGames { get; set; }
+
+        public void SetContext(IGameContext context)
         {
-            _parent = parent;
+            _context = context;
+            foreach (Game game in this)
+            {
+                game.Context = context;
+            }
         }
 
         #endregion               
@@ -136,20 +144,26 @@ namespace Scoreboard
             PitchId = games.PitchId;
         }
 
-        public void SaveGames()
-        {
-            if (Parent != null)
-            {
-                Parent.SaveGames();
-            }
-        }
+        public event EventHandler<Game> Saved;
 
+        public event EventHandler<Game> TourneyApplyRequested;
+
+        private Game _currentGame;
+        [System.Xml.Serialization.XmlIgnore]
         public Game CurrentGame
         {
-            get
-            {
-                return Parent != null ? Parent.CurrentGame : null;
-            }
+            get { return _currentGame; }
+            set { _currentGame = value; }
+        }
+
+        private void OnGameSaved(object sender, Game game)
+        {
+            Saved?.Invoke(this, game);
+        }
+
+        private void OnGameTourneyApplyRequested(object sender, Game game)
+        {
+            TourneyApplyRequested?.Invoke(this, game);
         }
         
         public bool HasPool
@@ -171,13 +185,34 @@ namespace Scoreboard
         {
             base.Add(game);
             game.SetParent(this);
+            game.Context = Context;
+            game.Saved += OnGameSaved;
+            game.TourneyApplyRequested += OnGameTourneyApplyRequested;
+        }
+
+        protected override void RemoveItem(int index)
+        {
+            Game game = this[index];
+            game.Saved -= OnGameSaved;
+            game.TourneyApplyRequested -= OnGameTourneyApplyRequested;
+            base.RemoveItem(index);
+        }
+
+        protected override void ClearItems()
+        {
+            foreach (Game game in this)
+            {
+                game.Saved -= OnGameSaved;
+                game.TourneyApplyRequested -= OnGameTourneyApplyRequested;
+            }
+            base.ClearItems();
         }
 
         public void ModifyFollowingTimes(Game game, TimeSpan changeBy, Boolean force)
         {
             Game previousGame = game;
             int gameIndex = game == null ? -1 : IndexOf(game);
-            TimeSpan minimumTimeBetweenGames = Score.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);            
+            TimeSpan minimumTimeBetweenGames = MinimumTimeBetweenGames;            
 
             foreach (Game gameItem in this.Skip(gameIndex + 1))
             {

@@ -3,3 +3,6 @@
 /Scoreboard.suo
 /Scoreboard.v11.suo
 /Scoreboard/Setup/Output/*.exe
+
+bin/
+obj/

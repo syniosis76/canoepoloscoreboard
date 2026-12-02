@@ -10,12 +10,21 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Xml.Serialization;
 using Utilities;
+using Scoreboard.Web;
+using Scoreboard.Proto;
+using Scoreboard.Audio;
+using Scoreboard.Gameplay;
+using Scoreboard.Presentation;
+using Scoreboard.Scheduling;
+using Scoreboard.Tourney;
+using TourneyType = Scoreboard.Tourney.Tourney;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
-    public class Score: INotifyPropertyChanged
+    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext, IGamesImport, IGameCommands
     {
         #region INotifyPropertyChanged
 
@@ -39,6 +48,82 @@ namespace Scoreboard
         public GameList Games
         {
             get { return _games; }
+        }
+
+        private readonly GameSetRunner _gameSetRunner = new GameSetRunner();
+
+        IGameDisplay IScoreboardServerContext.CurrentOrEndedGame
+        {
+            get { return CurrentOrEndedGame; }
+        }
+
+        IGameDisplay IScoreboardServerContext.SecondaryCurrentOrEndedGame
+        {
+            get { return SecondaryCurrentOrEndedGame; }
+        }
+
+        void IScoreboardServerContext.Team1Goal(string player)
+        {
+            Team1Goal(player);
+        }
+
+        void IScoreboardServerContext.Team2Goal(string player)
+        {
+            Team2Goal(player);
+        }
+
+        void IGameCommands.TeamGoal(bool team1)
+        {
+            if (team1)
+            {
+                Team1Goal(null);
+            }
+            else
+            {
+                Team2Goal(null);
+            }
+        }
+
+        void IGameCommands.TeamNoGoal(bool team1)
+        {
+            if (team1)
+            {
+                Team1NoGoal();
+            }
+            else
+            {
+                Team2NoGoal();
+            }
+        }
+
+        void IGameCommands.TogglePause()
+        {
+            PauseResume();
+        }
+
+        void IGameCommands.PauseResumeShotClock()
+        {
+            PauseResumeShotTime();
+        }
+
+        void IGameCommands.ResetShotClock()
+        {
+            ResetShotTime();
+        }
+
+        void IGameCommands.ResetResumeShotClock()
+        {
+            ResetResumeShotTime();
+        }
+
+        void IGameCommands.IncrementShotTime()
+        {
+            IncrementShotTime();
+        }
+
+        void IGameCommands.DecrementShotTime()
+        {
+            DecrementShotTime();
         }
 
         private Visibility _poolIsVisible;
@@ -92,8 +177,9 @@ namespace Scoreboard
             {
                 if (_currentGame != value)
                 {                    
-                    _currentGame = value;              
-                    NotifyPropertyChanged("CurrentGame");                    
+                    _currentGame = value;
+                    Games.CurrentGame = value;
+                    NotifyPropertyChanged("CurrentGame");
                     foreach (Game game in Games)
                     {
                         game.NotifyPropertyChanged("IsCurrentGame");
@@ -256,14 +342,7 @@ namespace Scoreboard
 
         private Game GetNextGame()
         {
-            int nextGameIndex = CurrentGameIndex + 1;
-
-            if (nextGameIndex < Games.Count)
-            {
-                return Games[nextGameIndex];
-            }
-
-            return null;
+            return _gameSetRunner.Next(Games, CurrentGameIndex);
         }
 
         private String _gameCaption;
@@ -370,6 +449,10 @@ namespace Scoreboard
                 if (!_shotClockTimeLimit.Equals(value))
                 {
                     _shotClockTimeLimit = value;
+                    if (_shotClock != null)
+                    {
+                        _shotClock.TimeLimit = _shotClockTimeLimit;
+                    }
                     if (Properties.Settings.Default.ShotClockTimeLimit != _shotClockTimeLimit)
                     {
                         Properties.Settings.Default.ShotClockTimeLimit = _shotClockTimeLimit;
@@ -646,20 +729,21 @@ namespace Scoreboard
             }
         }
 
-        private bool _decrementShotTime = false;
-        private int _shotTime = 0;
+        private readonly ShotClock _shotClock;
+        private readonly GameRuntime _gameRuntime;
+
         public int ShotTime
         {
             get
-            {              
-                return _shotTime;                
+            {
+                return _shotClock.Time;
             }
             set
             {
                 int shotTime = Math.Max(0, value);
-                if (_shotTime != shotTime)
+                if (_shotClock.Time != shotTime)
                 {
-                    _shotTime = shotTime;
+                    _shotClock.SetTime(shotTime);
                     NotifyPropertyChanged("ShotTime");
                     NotifyPropertyChanged("ShotDisplayTime");
                     ShowOrHideShotClock();
@@ -671,7 +755,7 @@ namespace Scoreboard
         {
             get
             {
-                if (SecondsRemaining < _shotTime)
+                if (SecondsRemaining < _shotClock.Time)
                 {
                     double seconds = (int)SecondsRemaining;
                     if (SecondsRemaining - seconds > 0.5)
@@ -681,7 +765,7 @@ namespace Scoreboard
                     
                     return (int)seconds;
                 }                
-                return _shotTime;                
+                return _shotClock.Time;                
             }
         }
 
@@ -707,42 +791,24 @@ namespace Scoreboard
             }
         }
 
-        private int _lastShotResetTime = 0;
         public int LastShotResetTime
         {
             get
             {
-                return _lastShotResetTime;
-            }
-            set
-            {
-                if (_lastShotResetTime != value)
-                {
-                    _lastShotResetTime = value;
-                    NotifyPropertyChanged("LastShotResetTime");
-                }
+                return _shotClock.LastResetTime;
             }
         }
 
-        private Visibility _lastShotResetVisible = Visibility.Collapsed;
         public Visibility LastShotResetVisible
         {
             get
             {
-                return _lastShotResetVisible;
-            }
-            set
-            {
-                if (_lastShotResetVisible != value)
-                {
-                    _lastShotResetVisible = value;
-                    NotifyPropertyChanged("LastShotResetVisible");
-                }
+                return _shotClock.CanUndo ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
-        private readonly Tourney _tourney;
-        public Tourney Tourney { get { return _tourney; } }
+        private readonly TourneyType _tourney;
+        public TourneyType Tourney { get { return _tourney; } }
 
         public void ResetShotTime()
         {
@@ -752,18 +818,12 @@ namespace Scoreboard
         public void ResetShotTime(int seconds)
         {
             ShotTimeVisible = Visibility.Visible;
-            int previousShotTime = ShotTime;
-
-            // Remember the time the clock was at so it can be restored. A value at the full
-            // limit or zero is ignored, which leaves any previously stored time as-is.
-            if (previousShotTime != 0 && previousShotTime != ShotClockTimeLimit)
-            {
-                LastShotResetTime = previousShotTime;
-                LastShotResetVisible = Visibility.Visible;
-            }
-
-            _decrementShotTime = false;
-            ShotTime = seconds;
+            _shotClock.Reset(seconds);
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            NotifyPropertyChanged("LastShotResetTime");
+            NotifyPropertyChanged("LastShotResetVisible");
+            ShowOrHideShotClock();
             if (CurrentGame != null)
             {
                 SendGame(false);
@@ -785,9 +845,12 @@ namespace Scoreboard
         public void UndoShotReset()
         {
             ShotTimeVisible = Visibility.Visible;
-            _decrementShotTime = false;
-            ShotTime = LastShotResetTime;
-            LastShotResetVisible = Visibility.Collapsed;
+            _shotClock.Undo();
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            NotifyPropertyChanged("LastShotResetTime");
+            NotifyPropertyChanged("LastShotResetVisible");
+            ShowOrHideShotClock();
             if (CurrentGame != null)
             {
                 SendGame(false);
@@ -797,8 +860,10 @@ namespace Scoreboard
 
         public void StopShotTime()
         {
-            _decrementShotTime = false;
-            ShotTime = 0;
+            _shotClock.Stop();
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            ShowOrHideShotClock();
         }
 
         public void PauseResumeShotTime()
@@ -806,10 +871,11 @@ namespace Scoreboard
             ShotTimeVisible = Visibility.Visible;
             if (CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null && CurrentGame.Periods.CurrentPeriod.Status == GamePeriodStatus.Active)
             {
-                _decrementShotTime = !_decrementShotTime;
-                if (_decrementShotTime)
+                bool running = !_shotClock.IsRunning;
+                _shotClock.SetRunning(running);
+                if (running)
                 {
-                    if (ShotTime <= 0)
+                    if (_shotClock.Time <= 0)
                     {
                         ShotTime = ShotClockTimeLimit;
                     }
@@ -824,9 +890,12 @@ namespace Scoreboard
 
         public void IncrementShotTime()
         {
-            if (ShotTime < 60)
+            int previous = _shotClock.Time;
+            _shotClock.Increment(60);
+            if (_shotClock.Time != previous)
             {
-                ShotTime++;
+                NotifyPropertyChanged("ShotTime");
+                NotifyPropertyChanged("ShotDisplayTime");
             }
         }
 
@@ -889,9 +958,7 @@ namespace Scoreboard
 
         private readonly ITimeService _timeService;
 
-        private SoundPlayer _beep;
-        private SoundPlayer _beepEnd;
-        private SoundPlayer _shotClockEnd;
+        private readonly IAudio _audio;
 
         private bool _paused = false;
         public bool Paused
@@ -948,11 +1015,16 @@ namespace Scoreboard
             _timeService = timeService;
             _games = new GameList();
             _serverOptions = new SimpleWebServerOptions();
-            _tourney = new Tourney(this);
-            Games.SetParent(this);
-            LoadBeep();
+            _tourney = new TourneyType(this, new WpfTourneySettings(), new WpfTourneyUi(this));
+            Games.SetContext(this);
+            Games.MinimumTimeBetweenGames = TimeParsing.ParseTimeSpan(Properties.Settings.Default.MinimumTimeBetweenGames);
+            Games.Saved += OnGameSaved;
+            Games.TourneyApplyRequested += OnGameTourneyApplyRequested;
+            _audio = new GameAudio();
             RecordGoalScorers = Properties.Settings.Default.RecordGoalScorers;
             ShowShotClock = Properties.Settings.Default.ShowShotClock;
+            _shotClock = new ShotClock(Properties.Settings.Default.ShotClockTimeLimit);
+            _gameRuntime = new GameRuntime(_shotClock);
             ShotClockTimeLimit = Properties.Settings.Default.ShotClockTimeLimit;
             ShortShotClockTimeLimit = Properties.Settings.Default.ShortShotClockTimeLimit;
             ShowShortShotClock = Properties.Settings.Default.ShowShortShotClock;
@@ -977,6 +1049,16 @@ namespace Scoreboard
         ~Score()
         {
             DisposeProtoSlave();    
+        }
+
+        private void OnGameSaved(object sender, Game game)
+        {
+            SaveGames();
+        }
+
+        private void OnGameTourneyApplyRequested(object sender, Game game)
+        {
+            Tourney.ApplyGame(game);
         }
 
         public void Initialise()
@@ -1506,19 +1588,7 @@ namespace Scoreboard
 
         protected void SelectCurrentGame(int startIndex)
         {
-            DateTime now = _timeService.Now;
-
-            int gameIndex = startIndex;
-            while (gameIndex < Games.Count)
-            {
-                Game game = Games[gameIndex];
-                if (now < game.Periods.EndTime)
-                {                    
-                    break;
-                }
-                gameIndex++;                
-            }
-            CurrentGameIndex = gameIndex;
+            CurrentGameIndex = _gameSetRunner.SelectIndex(Games, startIndex, _timeService.Now);
         }
 
         public TimeSpan? TimeRemaining
@@ -1552,90 +1622,44 @@ namespace Scoreboard
 
             SetupCurrentOrEndedGame();
 
-            if (!Paused)
-            {                                
-                if (CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null)
+            if (!Paused && CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null)
+            {
+                GameTickResult tick = _gameRuntime.Tick(CurrentGame, now, Team1Cards, Team2Cards);
+
+                if (tick.ShotClockChanged)
                 {
-                    CurrentGame.Periods.CurrentPeriod.UpdatePeriod(now);
-
-                    TimeSpan remaining = CurrentGame.Periods.CurrentPeriod.TimeRemaining;
-
-                    int oldShotTime = ShotTime;
-                    if (_decrementShotTime)
-                    {
-                        ShotTime--;
-                    }
-                    else
-                    {
-                        // For when game time is less than shot time.
-                        NotifyPropertyChanged("ShotDisplayTime");
-                    }
-
-                    if (CurrentGame.Periods.CurrentPeriod != null && CurrentGame.Periods.CurrentPeriod.Status == GamePeriodStatus.Active)
-                    {
-                        for (int i = Team1Cards.Count - 1; i >= 0; i--)
-                        {
-                            Card card = Team1Cards[i];
-                            if (card.Time > 0)
-                            {
-                                card.Time--;
-                            }
-                            else 
-                            {
-                                Team1Cards.Remove(card);
-                            }
-                        }
-
-                        for (int i = Team2Cards.Count - 1; i >= 0; i--)
-                        {
-                            Card card = Team2Cards[i];
-                            if (card.Time > 0)
-                            {
-                                card.Time--;
-                            }
-                            else
-                            {
-                                Team2Cards.Remove(card);
-                            }
-                        }
-                    }
-
-                    if (remaining.TotalMilliseconds <= 0)
-                    {
-                        if (CurrentGame.HasEnded)
-                        {
-                            CurrentGame.CalculateResult();
-                            ShowGameCompleted(CurrentGame, GetNextGame());
-                            NextGame(true);
-                        }
-                        else
-                        {
-                            NextPosition();
-                        }
-                    }
-                    else
-                    {
-                        if (remaining.Minutes == 0 && remaining.Seconds >= 0 && remaining.Seconds <= 4)
-                        {
-                            Beep(remaining.Seconds == 0);
-                        }
-                        else if (oldShotTime != ShotTime)
-                        {
-                            if (oldShotTime == 1 && ShotTime == 0)
-                            {
-                                _decrementShotTime = false;                                
-                                _protoSlave?.PlaySiren();
-                                _shotClockEnd.Play();
-                                if (CurrentGame != null)
-                                {
-                                    CurrentGame.LogEvent("Shot Elapsed", false);
-                                }
-                            }
-                        }
-                    }
-
-                    GameCompletedWindow.StaticTick();
+                    NotifyPropertyChanged("ShotTime");
+                    NotifyPropertyChanged("ShotDisplayTime");
+                    ShowOrHideShotClock();
                 }
+                else if (!_shotClock.IsRunning)
+                {
+                    // For when game time is less than shot time.
+                    NotifyPropertyChanged("ShotDisplayTime");
+                }
+
+                if (tick.Outcome == GameTickOutcome.GameEnded)
+                {
+                    CurrentGame.CalculateResult();
+                    ShowGameCompleted(CurrentGame, GetNextGame());
+                    NextGame(true);
+                }
+                else if (tick.Outcome == GameTickOutcome.PeriodEnded)
+                {
+                    NextPosition();
+                }
+                else if (tick.Beep)
+                {
+                    Beep(tick.LongBeep);
+                }
+                else if (tick.ShotClockExpired)
+                {
+                    _protoSlave?.PlaySiren();
+                    _audio.PlayShotClockEnd();
+                    CurrentGame.LogEvent("Shot Elapsed", false);
+                }
+
+                GameCompletedWindow.StaticTick();
             }
 
             SendGame(false);
@@ -1662,17 +1686,6 @@ namespace Scoreboard
             }
         }
 
-        protected void LoadBeep()
-        {
-            string soundDirectory = Path.Combine(AppContext.BaseDirectory, "sounds");
-            _beep = new SoundPlayer(Path.Combine(soundDirectory, "beep.wav"));
-            _beep.LoadAsync();
-            _beepEnd = new SoundPlayer(Path.Combine(soundDirectory, "beep_end.wav"));
-            _beepEnd.LoadAsync();
-            _shotClockEnd = new SoundPlayer(Path.Combine(soundDirectory, "shot_clock_end.wav"));
-            _shotClockEnd.LoadAsync();
-        }
-
         protected void Beep(bool longBeep)
         {
             if (!Paused && CurrentGame != null && !CurrentGame.HasEnded
@@ -1681,11 +1694,11 @@ namespace Scoreboard
                 if (longBeep)
                 {                                        
                     _protoSlave?.PlaySiren();
-                    _beepEnd.Play();                    
+                    _audio.Beep(true);
                 }
                 else
                 {                                        
-                    _beep.Play();                    
+                    _audio.Beep(false);
                 }
             }
         }
@@ -1851,61 +1864,12 @@ namespace Scoreboard
 
         public static DateTime ParseTime(string time)
         {
-            int hours = 0;
-            int minutes = 0;
-            int seconds = 0;
-
-            if (!String.IsNullOrEmpty(time))
-            {
-                string[] parts = time.Split(':');
-
-                if (parts.Length > 0)
-                {
-                    hours = int.Parse(parts[0]);
-                }
-
-                if (parts.Length > 1)
-                {
-                    minutes = int.Parse(parts[1]);
-                }
-
-                if (parts.Length > 2)
-                {
-                    seconds = int.Parse(parts[2]);
-                }
-            }
-
-            return DateTime.Today + new TimeSpan(hours, minutes, seconds);
+            return TimeParsing.ParseTime(time);
         }
 
         public static TimeSpan ParseTimeSpan(string timeSpan)
         {
-            int hours = 0;
-            int minutes = 0;
-            int seconds = 0;
-
-            if (!String.IsNullOrEmpty(timeSpan))
-            {
-                string[] parts = timeSpan.Split(':');
-
-                if (parts.Length == 1)
-                {
-                    minutes = int.Parse(parts[0]);
-                }
-                else if (parts.Length == 2)
-                {
-                    minutes = int.Parse(parts[0]);
-                    seconds = int.Parse(parts[1]);
-                }
-                else if (parts.Length == 3)
-                {
-                    hours = int.Parse(parts[0]);
-                    minutes = int.Parse(parts[1]);
-                    seconds = int.Parse(parts[2]);
-                }
-            }
-
-            return new TimeSpan(hours, minutes, seconds);
+            return TimeParsing.ParseTimeSpan(timeSpan);
         }
 
         public void Pause()
@@ -1990,311 +1954,27 @@ namespace Scoreboard
 
         public static string VersesTeamName(string team1, string team2)
         {
-            return team1 + " - " + team2;
+            return GameStatistics.VersesTeamName(team1, team2);
         }
-        
+
         public string CalculateTopGoalScorers()
-        {                                    
-            Dictionary<GamePlayer, int> players = new Dictionary<GamePlayer, int>();
-            Dictionary<GameTeam, int> teams = new Dictionary<GameTeam, int>();
-
-            foreach (Game game in Games)
-            {
-                GamePlayer lastPlayer = null;
-                GameTeam lastTeam = null;
-                foreach (GameEvent gameEvent in game.GameEvents)
-                {
-                    if (gameEvent.EventType == "Goal")
-                    {
-                        if (!String.IsNullOrWhiteSpace(gameEvent.Player))
-                        {
-                            GamePlayer player = GamePlayer.AddOrGetGamePlayer(players, null /* game.Pool */, gameEvent.Team, gameEvent.Player);
-                            GamePlayer.AddPoints(players, player, 1);
-                            lastPlayer = player;
-                        }
-                        GameTeam team = GameTeam.AddOrGetGameTeam(teams, null /* game.Pool */, gameEvent.Team);
-                        GameTeam.AddPoints(teams, team, 1);
-                        lastTeam = team;
-                    }
-                    else if (gameEvent.EventType == "No Goal")
-                    {
-                        if (lastPlayer != null)
-                        {
-                            GamePlayer.AddPoints(players, lastPlayer, -1);
-                        }
-
-                        if (lastTeam != null)
-                        {
-                            GameTeam.AddPoints(teams, lastTeam, -1);
-                        }
-                    }
-                }                
-            }
-
-            var sortedPlayers = from player in players
-                    orderby player.Value descending
-                        , player.Key.Pool ascending
-                        , player.Key.Team ascending
-                        , player.Key.Player ascending
-                    select player;
-
-            var sortedTeams = from team in teams
-                                orderby team.Value descending                                    
-                                    , team.Key.Team ascending                                    
-                                select team;
-
-            StringBuilder statistics = new StringBuilder();
-            statistics.AppendLine("Top Goal Scorers");
-            statistics.AppendLine();
-
-            if (!sortedPlayers.Any())
-            {
-                statistics.AppendLine("No goals have been recorded against players.");
-            }
-            else
-            {
-                statistics.AppendLine("Top Players");
-                statistics.AppendLine();
-                statistics.Append("Team");
-                statistics.Append("\tPlayer");
-                statistics.Append("\tGoals");
-                statistics.AppendLine();
-
-                foreach (var player in sortedPlayers)
-                { 
-                    // Display Totals
-                    statistics.Append(player.Key.Team);
-                    statistics.Append("\t" + player.Key.Player);
-                    statistics.Append("\t" + player.Value);
-                    statistics.AppendLine();
-                }
-
-                statistics.AppendLine();
-                statistics.AppendLine("Top Teams");
-                statistics.AppendLine();
-                statistics.Append("Team");                
-                statistics.Append("\tGoals");
-                statistics.AppendLine();
-
-                foreach (var team in sortedTeams)
-                {
-                    // Display Totals
-                    statistics.Append(team.Key.Team);                    
-                    statistics.Append("\t" + team.Value);
-                    statistics.AppendLine();
-                }
-            }
-
-            return statistics.ToString();
+        {
+            return GameStatistics.CalculateTopGoalScorers(Games);
         }
 
         public string CalculateStatistics(int winPoints, int drawPoints, int lossPoints)
         {
-            Dictionary<GameTeam, int> played = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> points = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> wins = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> losses = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> draws = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> goalsFor = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> goalsAgainst = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> versesPoints = new Dictionary<GameTeam, int>();
-            Dictionary<GameTeam, int> versesGoalDifference = new Dictionary<GameTeam, int>();
-
-            foreach (Game game in Games)
-            {
-                if (game.Result != GameResult.None)
-                {
-                    GameTeam team1 = GameTeam.AddOrGetGameTeam(played, game.Pool, game.Team1);
-                    GameTeam team2 = GameTeam.AddOrGetGameTeam(played, game.Pool, game.Team2);
-                    GameTeam versesTeam1 = GameTeam.AddOrGetGameTeam(played, game.Pool, VersesTeamName(game.Team1, game.Team2));
-                    GameTeam versesTeam2 = GameTeam.AddOrGetGameTeam(played, game.Pool, VersesTeamName(game.Team2, game.Team1));
-
-                    // The teams have played games
-                    GameTeam.AddPoints(played, team1, 1);
-                    GameTeam.AddPoints(played, team2, 1);
-
-                    // Record points for and against
-                    GameTeam.AddPoints(goalsFor, team1, game.Team1Score);
-                    GameTeam.AddPoints(goalsAgainst, team1, game.Team2Score);
-                    GameTeam.AddPoints(versesGoalDifference, versesTeam1, game.Team1Score - game.Team2Score);
-
-                    GameTeam.AddPoints(goalsFor, team2, game.Team2Score);
-                    GameTeam.AddPoints(goalsAgainst, team2, game.Team1Score);
-                    GameTeam.AddPoints(versesGoalDifference, versesTeam2, game.Team2Score - game.Team1Score);
-
-                    // Record game points
-                    if (game.Result == GameResult.Team1)
-                    {
-                        GameTeam.AddPoints(points, team1, winPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam1, winPoints);
-                        GameTeam.AddPoints(wins, team1, 1);
-
-                        GameTeam.AddPoints(points, team2, lossPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam2, lossPoints);
-                        GameTeam.AddPoints(losses, team2, 1);
-                    }
-                    else if (game.Result == GameResult.Team2)
-                    {
-                        GameTeam.AddPoints(points, team1, lossPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam1, lossPoints);
-                        GameTeam.AddPoints(losses, team1, 1);
-
-                        GameTeam.AddPoints(points, team2, winPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam2, winPoints);
-                        GameTeam.AddPoints(wins, team2, 1);
-                    }
-                    else
-                    {
-                        GameTeam.AddPoints(points, team1, drawPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam1, drawPoints);
-                        GameTeam.AddPoints(draws, team1, 1);
-
-                        GameTeam.AddPoints(points, team2, drawPoints);
-                        GameTeam.AddPoints(versesPoints, versesTeam2, drawPoints);
-                        GameTeam.AddPoints(draws, team2, 1);
-                    }
-
-                    // Ensure that team1 is present in every dictionary.                                        
-                    GameTeam.AddPoints(wins, team1, 0);
-                    GameTeam.AddPoints(losses, team1, 0);
-                    GameTeam.AddPoints(draws, team1, 0);
-
-                    // Ensure that team2 is present in every dictionary.                                        
-                    GameTeam.AddPoints(wins, team2, 0);
-                    GameTeam.AddPoints(losses, team2, 0);
-                    GameTeam.AddPoints(draws, team2, 0);
-                }
-            }
-
-            // Get points list sorted by pool and points.
-            var sortedPoints = from teamPoints in points
-                               orderby teamPoints.Key.Pool ascending
-                                    , teamPoints.Value descending
-                                    , goalsFor[teamPoints.Key] - goalsAgainst[teamPoints.Key] descending
-                                    , goalsFor[teamPoints.Key] descending
-                               select teamPoints;
-
-            StringBuilder statistics = new StringBuilder();
-            if (!sortedPoints.Any())
-            {
-                statistics.AppendLine("No games have completed.");
-            }
-            else
-            {
-                string pool = string.Empty;
-                foreach (var teamPoints in sortedPoints)
-                {
-                    if (!String.Equals(teamPoints.Key.Pool, pool))
-                    {
-                        pool = teamPoints.Key.Pool;
-                        if (statistics.Length > 0)
-                        {
-                            statistics.AppendLine("");
-                        }
-                        statistics.AppendLine("<b>Pool: " + pool);
-                        statistics.AppendLine();
-                        // Display headings
-                        statistics.Append("<b>Team\tP\tGD\tGF\tPL");
-                        // Display Verses Team Headings
-                        foreach (var versesTeam in sortedPoints)
-                        {
-                            if (String.Equals(versesTeam.Key.Pool, pool))
-                            {
-                                statistics.Append("\t" + versesTeam.Key.Team);
-                            }
-                        }
-                        statistics.AppendLine();
-                    }
-                    // Display Totals
-                    statistics.Append(teamPoints.Key.Team);
-                    statistics.Append("\t" + teamPoints.Value); // P: Points
-                    statistics.Append("\t" + (goalsFor[teamPoints.Key] - goalsAgainst[teamPoints.Key])); // GD: Goal Difference
-                    statistics.Append("\t" + goalsFor[teamPoints.Key]); // GF: Goals For
-                    //statistics.Append(" GA " + goalsAgainst[teamPoints.Key]); // GA: Goals Against
-                    statistics.Append("\t" + played[teamPoints.Key]); // PL: Played
-                                                                      //statistics.Append(" W " + wins[teamPoints.Key]); // W: Wins
-                                                                      //statistics.Append(" L " + losses[teamPoints.Key]); // L: Losses
-                                                                      //statistics.Append(" D " + draws[teamPoints.Key]); // D: Draws
-
-                    // Display Verses Team Statistics
-                    foreach (var versesTeam in sortedPoints)
-                    {
-                        if (String.Equals(versesTeam.Key.Pool, pool))
-                        {
-                            string versesTeamName = VersesTeamName(teamPoints.Key.Team, versesTeam.Key.Team);
-                            int? versesPointsValue = GameTeam.FindPoints(versesPoints, pool, versesTeamName);
-                            int? versesGoalDifferencValue = GameTeam.FindPoints(versesGoalDifference, pool, versesTeamName);
-                            GameTeam versesKey = GameTeam.FindGameTeam(versesPoints, pool, versesTeamName);
-
-                            statistics.Append('\t');
-                            if (versesPointsValue.HasValue)
-                            {
-                                statistics.Append(versesPointsValue.Value + " / " + versesGoalDifferencValue.Value);
-                            }
-                        }
-                    }
-                    statistics.AppendLine();
-                }
-                // Display the Key
-                statistics.AppendLine();
-                statistics.AppendLine("<b>Key");
-                statistics.AppendLine("P: Competition Points");
-                statistics.AppendLine("GD: Goal Difference");
-                statistics.AppendLine("GF: Goals For");
-                statistics.AppendLine("PL: Games Played");
-                statistics.Append("Verses Team: Points / Goal Difference");
-            }
-
-            return statistics.ToString();
+            return GameStatistics.CalculateStatistics(Games, winPoints, drawPoints, lossPoints);
         }
 
         public string ResultsText()
         {
-            StringBuilder statistics = new StringBuilder();
-
-            statistics.AppendLine("Time\tTeam 1\tScore\tTeam 2\tScore\tGroup");
-
-            foreach (Game game in Games)
-            {
-                statistics.Append(game.StartTime.HasValue ? game.StartTime.Value.ToString("HH:mm") : "--:--");
-                statistics.Append('\t');
-                statistics.Append(game.Team1);
-                statistics.Append('\t');
-                statistics.Append(game.Team1Score);
-                statistics.Append('\t');
-                statistics.Append(game.Team2);
-                statistics.Append('\t');
-                statistics.Append(game.Team2Score);
-                statistics.Append('\t');
-                statistics.Append(game.Pool);
-                statistics.AppendLine();
-            }
-
-            return statistics.ToString();
+            return GameStatistics.ResultsText(Games);
         }
 
         public string LogText()
         {
-            StringBuilder statistics = new StringBuilder();
-
-            statistics.AppendLine("Time\tEvent\tTeam\tPlayer\tNotes");
-            foreach (Game game in Games)
-            {
-                statistics.Append(game.StartTime.HasValue ? game.StartTime.Value.ToString("HH:mm") : "--:--");
-                statistics.Append('\t');
-                statistics.Append("Start Game");
-                statistics.Append('\t');
-                statistics.Append('\t');
-                statistics.Append('\t');
-                statistics.Append(game.Team1 + " vs " + game.Team2 + (!String.IsNullOrEmpty(game.Pool) ? " (" + game.Pool + ")" : String.Empty));                
-                statistics.AppendLine();   
-                foreach (GameEvent gameEvent in game.GameEvents)
-                {
-                    statistics.AppendLine(gameEvent.ToString());
-                }
-            }
-
-            return statistics.ToString();
+            return GameStatistics.LogText(Games);
         }
 
         private readonly SimpleWebServerOptions _serverOptions;
@@ -2355,7 +2035,7 @@ namespace Scoreboard
             try
             {
                 ServerOptions.StartButtonText = "Starting";
-                _server = new ScoreboardServer(this);
+                _server = new ScoreboardServer(this, ServerOptions.Port, new WpfScoreboardServerUi());
                 ServerOptions.StartButtonText = "Stop";                
             }
             catch

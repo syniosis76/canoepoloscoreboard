@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
@@ -177,6 +178,8 @@ namespace Scoreboard
 
         public GameList Parent => _game?.Parent;
 
+        public IGameContext Context => _game?.Context;
+
         public bool HasStarted => _game?.HasStarted ?? false;
         public bool HasEnded => _game?.HasEnded ?? false;
 
@@ -235,11 +238,11 @@ namespace Scoreboard
             {
                 sb.Append(", \"mainTimeRemaining\": \"0:00\"");
             }
-            if (_game.Parent != null && _game.Parent.Parent != null)
+            if (_game.Context != null)
             {
-                sb.Append(", \"shotClockTime\": \"" + _game.Parent.Parent.ShotTime.ToString() + "\"");
-                sb.Append(", \"shotClockDisplayTime\": \"" + _game.Parent.Parent.ShotDisplayTime.ToString("00") + "\"");
-                sb.Append(", \"showShotClock\": \"" + (_game.Parent.Parent.ShowShotClock ? "1" : "0") + "\"");
+                sb.Append(", \"shotClockTime\": \"" + _game.Context.ShotTime.ToString() + "\"");
+                sb.Append(", \"shotClockDisplayTime\": \"" + _game.Context.ShotDisplayTime.ToString("00") + "\"");
+                sb.Append(", \"showShotClock\": \"" + (_game.Context.ShowShotClock ? "1" : "0") + "\"");
             }
             else
             {

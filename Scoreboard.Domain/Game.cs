@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.ComponentModel;
-using System.Windows;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {    
@@ -39,15 +39,19 @@ namespace Scoreboard
             Periods.SetParent(this);
         }
 
+        private IGameContext _context;
+        [System.Xml.Serialization.XmlIgnore]
+        public IGameContext Context
+        {
+            get { return _context; }
+            set { _context = value; }
+        }
+
         #endregion
 
-        public void SaveGames()
-        {
-            if (Parent != null)
-            {
-                Parent.SaveGames();
-            }
-        }
+        public event EventHandler<Game> Saved;
+
+        public event EventHandler<Game> TourneyApplyRequested;
 
         public void ModifyTimes(TimeSpan changeBy)
         {
@@ -358,10 +362,7 @@ namespace Scoreboard
                     {
                         Result = GameResult.Draw;
                     }
-                    if (Parent != null && Parent.Parent != null)
-                    {
-                        Parent.Parent.Tourney.ApplyGame(this);
-                    }
+                    TourneyApplyRequested?.Invoke(this, this);
                 }
                 else
                 {
@@ -427,9 +428,9 @@ namespace Scoreboard
         {
             get
             {
-                if (Parent != null && Parent.Parent != null)
+                if (Context != null)
                 {
-                    return Parent.Parent.TimeRemaining;
+                    return Context.TimeRemaining;
                 }
                 return null;
             }
@@ -479,10 +480,10 @@ namespace Scoreboard
             GameEvent gameEvent = new GameEvent(DateTime.Now, eventType, team, player, notes);
             GameEvents.Add(gameEvent);
             FilterGameEvents();            
-            SaveGames();
+            Saved?.Invoke(this, this);
             if (apply)
             {
-                Parent?.Parent?.Tourney?.ApplyGame(this);
+                TourneyApplyRequested?.Invoke(this, this);
             }
             return gameEvent;
         }
@@ -581,7 +582,7 @@ namespace Scoreboard
             {
                 result.Append(", \"period\": \"" + Periods.CurrentPeriod.Name + "\"");
                 result.Append(", \"periodIsActive\": \"" + (Periods.CurrentPeriod.Status == GamePeriodStatus.Active ? "1" : "0") + "\"");
-                result.Append(", \"timeRemaining\": \"" + GameTimeConverter.ToString(Periods.CurrentPeriod.TimeRemaining) + "\"");                
+                result.Append(", \"timeRemaining\": \"" + TimeParsing.ToString(Periods.CurrentPeriod.TimeRemaining) + "\"");                
             }
             else
             {
@@ -591,17 +592,17 @@ namespace Scoreboard
             }
             if (MainTimeRemaining != null)
             {
-                result.Append(", \"mainTimeRemaining\": \"" + GameTimeConverter.ToString(MainTimeRemaining.Value) + "\"");                
+                result.Append(", \"mainTimeRemaining\": \"" + TimeParsing.ToString(MainTimeRemaining.Value) + "\"");                
             }
             else
             {
                 result.Append(", \"mainTimeRemaining\": \"0:00\"");
             }
-            if (Parent != null && Parent.Parent != null)
+            if (Context != null)
             {
-                result.Append(", \"shotClockTime\": \"" + Parent.Parent.ShotTime.ToString() + "\"");
-                result.Append(", \"shotClockDisplayTime\": \"" + Parent.Parent.ShotDisplayTime.ToString("00") + "\"");
-                result.Append(", \"showShotClock\": \"" + (Parent.Parent.ShowShotClock ? "1" : "0") + "\"");
+                result.Append(", \"shotClockTime\": \"" + Context.ShotTime.ToString() + "\"");
+                result.Append(", \"shotClockDisplayTime\": \"" + Context.ShotDisplayTime.ToString("00") + "\"");
+                result.Append(", \"showShotClock\": \"" + (Context.ShowShotClock ? "1" : "0") + "\"");
             }
             else
             {
@@ -652,7 +653,7 @@ namespace Scoreboard
                 }
                 else
                 {
-                    return GameTimeConverter.ToString(Periods.CurrentPeriod.TimeRemaining);
+                    return TimeParsing.ToString(Periods.CurrentPeriod.TimeRemaining);
                 }
             }
         }

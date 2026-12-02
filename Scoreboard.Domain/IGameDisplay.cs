@@ -1,3 +1,5 @@
+using Scoreboard.Contracts;
+
 namespace Scoreboard
 {
     public interface IGameDisplay
@@ -8,6 +10,7 @@ namespace Scoreboard
         int Team2Score { get; }
         GamePeriodList Periods { get; }
         GameList Parent { get; }
+        IGameContext Context { get; }
         string ToJson();
     }
 }

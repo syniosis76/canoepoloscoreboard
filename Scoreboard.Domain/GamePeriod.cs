@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.ComponentModel;
-using System.Windows;
-using Utilities;
 using System.Windows.Input;
+using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
@@ -203,11 +202,11 @@ namespace Scoreboard
                     LogStatusChange();
                     if (Status == GamePeriodStatus.Active)
                     {
-                        Score score = Parent?.Parent?.Parent?.Parent;
-                        if (score != null && score.StartPaused)
+                        IGameContext context = Parent?.Parent?.Context;
+                        if (context != null && context.StartPaused)
                         {
                             RoundTimeRemainingUpToSecond();
-                            score.Pause();
+                            context.Pause();
                         }
                     }
                 }

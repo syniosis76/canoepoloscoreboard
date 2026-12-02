@@ -6,10 +6,9 @@ using System.Text;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
 using System.Linq;
 
-namespace Utilities
+namespace Scoreboard.Web
 {
     public class WebServer
     {
@@ -34,6 +33,10 @@ namespace Utilities
             get { return _defaultMethod; }
             set { _defaultMethod = value; }
         }
+
+        public Func<bool> ConfirmGrantPermission { get; set; }
+
+        public Action<string> ShowError { get; set; }
 
         public WebServer(int port)
         {
@@ -76,7 +79,7 @@ namespace Utilities
             }
             catch (System.Net.HttpListenerException)
             {
-                if (MessageBox.Show("The Scoreboard Server needs permisson to run. Please enter your administrator password to grant permission.", "Scoreboard Server", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
+                if (ConfirmGrantPermission != null && ConfirmGrantPermission())
                 {
                     try
                     {
@@ -87,7 +90,7 @@ namespace Utilities
                     }
                     catch (Exception exception)
                     {
-                        MessageBox.Show("The Scoreboard Server could not start. Try a different port or try running as administrator.\n\nError:\n" + exception.Message);
+                        ShowError?.Invoke("The Scoreboard Server could not start. Try a different port or try running as administrator.\n\nError:\n" + exception.Message);
                         Stop();
                         throw;                           
                     }

@@ -11,35 +11,8 @@ namespace Scoreboard
     public class GameTimeConverter : IValueConverter
     {
         public static string ToString(TimeSpan timeSpan)
-        {                        
-            int seconds = timeSpan.Milliseconds > 500 ? timeSpan.Seconds + 1 : timeSpan.Seconds; // Round up seconds for display.
-            int minutes = timeSpan.Minutes;            
-            int hours = timeSpan.Hours;
-
-            if (seconds == 60)
-            {
-                seconds = 0;
-                minutes += 1;
-            }
-
-            if (minutes == 60)
-            {
-                minutes = 0;
-                hours += 1;
-            }
-            
-            if (hours != 0)
-            {
-                return hours.ToString() + ":" + minutes.ToString("00") + ":" + seconds.ToString("00");
-            }
-            else if (minutes != 0)
-            {
-                return minutes.ToString() + ":" + seconds.ToString("00");
-            }
-            else
-            {
-                return seconds.ToString("00");
-            }
+        {
+            return TimeParsing.ToString(timeSpan);
         }
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

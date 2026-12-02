@@ -1,4 +1,3 @@
-using System.Windows.Media;
 using FluentAssertions;
 
 namespace Scoreboard.Tests;
@@ -43,10 +42,7 @@ public class CardTests
     {
         var card = new Card(60, MakeEvent("Green Card", "Player", "Team", "Good play"));
 
-        var color = card.DisplayColor as SolidColorBrush;
-
-        color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0x3A, 0xC8, 0x2B));
+        card.DisplayColor.Should().Be(CardColor.Green);
     }
 
     [Fact]
@@ -54,10 +50,7 @@ public class CardTests
     {
         var card = new Card(60, MakeEvent("Yellow Card", "Player", "Team", "Warning"));
 
-        var color = card.DisplayColor as SolidColorBrush;
-
-        color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0xF7, 0xCA, 0x16));
+        card.DisplayColor.Should().Be(CardColor.Yellow);
     }
 
     [Fact]
@@ -65,31 +58,22 @@ public class CardTests
     {
         var card = new Card(60, MakeEvent("Red Card", "Player", "Team", "Sent off"));
 
-        var color = card.DisplayColor as SolidColorBrush;
-
-        color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0xD3, 0x26, 0x28));
+        card.DisplayColor.Should().Be(CardColor.Red);
     }
 
     [Fact]
-    public void DisplayColor_ForBlackCard_ReturnsDarkRed()
+    public void DisplayColor_ForBlackCard_ReturnsBlack()
     {
         var card = new Card(60, MakeEvent("Black Card", "Player", "Team", "Black"));
 
-        var color = card.DisplayColor as SolidColorBrush;
-
-        color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0x8B, 0x00, 0x00));
+        card.DisplayColor.Should().Be(CardColor.Black);
     }
 
     [Fact]
-    public void DisplayColor_ForUnknownEvent_ReturnsWhite()
+    public void DisplayColor_ForUnknownEvent_ReturnsNone()
     {
         var card = new Card(60, MakeEvent("Unknown Event", "Player", "Team", "Something"));
 
-        var color = card.DisplayColor as SolidColorBrush;
-
-        color.Should().NotBeNull();
-        color!.Color.Should().Be(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        card.DisplayColor.Should().Be(CardColor.None);
     }
 }
