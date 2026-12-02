@@ -4,6 +4,11 @@
     <ProjectReference Include="..\Scoreboard.Contracts\Scoreboard.Contracts.csproj" />
     <ProjectReference Include="..\Scoreboard.Presentation\Scoreboard.Presentation.csproj" />
     <ProjectReference Include="..\Scoreboard.Messaging\Scoreboard.Messaging.csproj" />
+    <ProjectReference Include="..\Scoreboard.Domain\Scoreboard.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <PropertyGroup>

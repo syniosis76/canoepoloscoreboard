@@ -4,8 +4,6 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.IO;
-using Utilities;
-using System.Windows;
 using Scoreboard.Web;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -13,11 +11,12 @@ using System.IO.Enumeration;
 using System.Security.Policy;
 using System.Threading;
 
-namespace Scoreboard
+namespace Scoreboard.Web
 {
     public class ScoreboardServer
     {
-        Score _score;
+        IScoreboardServerContext _context;
+        IScoreboardServerUi _ui;
         WebServer _webServer;        
 
         Dictionary <string, string> _contentCache;
@@ -25,14 +24,15 @@ namespace Scoreboard
         // netsh http add urlacl url="http://+:8080/" user=everyone
         // netsh advfirewall firewall add rule name="Scoreboard" dir=in action=allow protocol=TCP localport=8080
 
-        public ScoreboardServer(Score score)
+        public ScoreboardServer(IScoreboardServerContext context, int port, IScoreboardServerUi ui)
         {
-            _score = score;
+            _context = context;
+            _ui = ui;
             _contentCache = new Dictionary<string, string>();            
 
-            _webServer = new WebServer(score.ServerOptions.Port);
-            _webServer.ConfirmGrantPermission = () => MessageBox.Show("The Scoreboard Server needs permisson to run. Please enter your administrator password to grant permission.", "Scoreboard Server", MessageBoxButton.OKCancel) == MessageBoxResult.OK;
-            _webServer.ShowError = message => MessageBox.Show(message);
+            _webServer = new WebServer(port);
+            _webServer.ConfirmGrantPermission = () => _ui.ConfirmGrantPermission();
+            _webServer.ShowError = message => _ui.ShowError(message);
 
             _webServer.AddMethod(String.Empty, delegate (HttpListenerRequest request) { return CachedFileContent("index.html"); });            
             _webServer.AddMethod("about", AboutMethod);
@@ -91,26 +91,26 @@ namespace Scoreboard
 
         public string GameMethod(HttpListenerRequest request)
         {
-            if (_score.CurrentOrEndedGame == null)
+            if (_context.CurrentOrEndedGame == null)
             {
                 return "null";
             }
             else
             {
-                var swapped = _score.SecondaryCurrentOrEndedGame;
-                return swapped?.ToJson() ?? _score.CurrentOrEndedGame.ToJson();
+                var swapped = _context.SecondaryCurrentOrEndedGame;
+                return swapped?.ToJson() ?? _context.CurrentOrEndedGame.ToJson();
             }
         }
         public string GameInfoMethod(HttpListenerRequest request)
         {
-            if (_score.CurrentOrEndedGame == null)
+            if (_context.CurrentOrEndedGame == null)
             {
                 return "[]";
             }
             else
             {
-                var swapped = _score.SecondaryCurrentOrEndedGame;
-                var json = swapped?.ToJson() ?? _score.CurrentOrEndedGame.ToJson();
+                var swapped = _context.SecondaryCurrentOrEndedGame;
+                var json = swapped?.ToJson() ?? _context.CurrentOrEndedGame.ToJson();
                 return "[" + json + "]";
             }
         }
@@ -121,7 +121,7 @@ namespace Scoreboard
             result.Append("[ ");
             bool firstGame = true;
 
-            foreach (Game game in _score.Games)
+            foreach (Game game in _context.Games)
             {                
                 if (firstGame)
                 {
@@ -140,67 +140,67 @@ namespace Scoreboard
 
         public string ShotClockTimeMethod(HttpListenerRequest request)
         {
-            return "{\"shot-clock-time\": " + _score.ShotTime.ToString() + "}";
+            return "{\"shot-clock-time\": " + _context.ShotTime.ToString() + "}";
         }
 
         public string ExecuteTeam1ScoreUp(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.Team1Goal(String.Empty); }));    
+            _ui.Invoke(() => _context.Team1Goal(String.Empty));    
             return "OK";
         }
 
         public string ExecuteTeam1ScoreDown(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.Team1NoGoal(); }));    
+            _ui.Invoke(() => _context.Team1NoGoal());    
             return "OK";
         }
 
         public string ExecuteTeam2ScoreUp(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.Team2Goal(String.Empty); }));    
+            _ui.Invoke(() => _context.Team2Goal(String.Empty));    
             return "OK";
         }
 
         public string ExecuteTeam2ScoreDown(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.Team2NoGoal(); }));    
+            _ui.Invoke(() => _context.Team2NoGoal());    
             return "OK";
         }
 
         public string ExecutePlayPause(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.PauseResume(); }));                            
+            _ui.Invoke(() => _context.PauseResume());                            
             
             return "OK";
         }
 
         public string ExecuteShotClockReset(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.ResetShotTime(); }));
+            _ui.Invoke(() => _context.ResetShotTime());
             return "OK";
         }
 
         public string ExecuteShotClockResetResume(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.ResetResumeShotTime(); }));
+            _ui.Invoke(() => _context.ResetResumeShotTime());
             return "OK";
         }
 
         public string ExecuteShotClockPlayPause(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.PauseResumeShotTime(); }));
+            _ui.Invoke(() => _context.PauseResumeShotTime());
             return "OK";
         }
 
         public string ExecuteShotClockDecrement(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.DecrementShotTime(); }));
+            _ui.Invoke(() => _context.DecrementShotTime());
             return "OK";
         }
 
         public string ExecuteShotClockIncrement(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.IncrementShotTime(); }));
+            _ui.Invoke(() => _context.IncrementShotTime());
             return "OK";
         }
 
@@ -212,7 +212,7 @@ namespace Scoreboard
                 if (postData.Length > 0)
                 {
                     Dictionary<string, string> teamNames = JsonConvert.DeserializeObject<Dictionary<string, string>>(postData);
-                    Application.Current.Dispatcher.Invoke(new Action(() => { _score.ReplaceTeamNames(teamNames); }));
+                    _ui.Invoke(() => _context.ReplaceTeamNames(teamNames));
                 }
             }
 
@@ -225,19 +225,19 @@ namespace Scoreboard
             {
                 string postData = streamReader.ReadToEnd();
                 dynamic game = JObject.Parse(postData);
-                Application.Current.Dispatcher.Invoke(new Action(() =>
-                {                    
-                    Game newGame = new Game(game.pool == null ? string.Empty : game.pool.Value, game.team1.Value, game.team2.Value, null);                    
+                _ui.Invoke(() =>
+                {
+                    Game newGame = new Game(game.pool == null ? string.Empty : game.pool.Value, game.team1.Value, game.team2.Value, null);
 
                     foreach (dynamic period in game.periods)
                     {
-                        DateTime startTime = Score.ParseTime(period.startTime.Value);
-                        DateTime endTime = Score.ParseTime(period.endTime.Value);
+                        DateTime startTime = TimeParsing.ParseTime(period.startTime.Value);
+                        DateTime endTime = TimeParsing.ParseTime(period.endTime.Value);
                         newGame.Periods.AddPeriod(period.name.Value, startTime, endTime);
                     }
 
-                    _score.Games.Add(newGame);
-                }));
+                    _context.Games.Add(newGame);
+                });
             }
 
             return "OK";
@@ -245,7 +245,7 @@ namespace Scoreboard
 
         public string ExecuteClearGames(HttpListenerRequest request)
         {
-            Application.Current.Dispatcher.Invoke(new Action(() => { _score.Games.ClearGames(); }));
+            _ui.Invoke(() => _context.Games.ClearGames());
             return "OK";
         }
 

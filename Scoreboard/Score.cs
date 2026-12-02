@@ -18,7 +18,7 @@ using Scoreboard.Contracts;
 
 namespace Scoreboard
 {
-    public class Score: INotifyPropertyChanged, IGameContext
+    public class Score: INotifyPropertyChanged, IGameContext, IScoreboardServerContext
     {
         #region INotifyPropertyChanged
 
@@ -42,6 +42,26 @@ namespace Scoreboard
         public GameList Games
         {
             get { return _games; }
+        }
+
+        IGameDisplay IScoreboardServerContext.CurrentOrEndedGame
+        {
+            get { return CurrentOrEndedGame; }
+        }
+
+        IGameDisplay IScoreboardServerContext.SecondaryCurrentOrEndedGame
+        {
+            get { return SecondaryCurrentOrEndedGame; }
+        }
+
+        void IScoreboardServerContext.Team1Goal(string player)
+        {
+            Team1Goal(player);
+        }
+
+        void IScoreboardServerContext.Team2Goal(string player)
+        {
+            Team2Goal(player);
         }
 
         private Visibility _poolIsVisible;
@@ -2323,7 +2343,7 @@ namespace Scoreboard
             try
             {
                 ServerOptions.StartButtonText = "Starting";
-                _server = new ScoreboardServer(this);
+                _server = new ScoreboardServer(this, ServerOptions.Port, new WpfScoreboardServerUi());
                 ServerOptions.StartButtonText = "Stop";                
             }
             catch
