@@ -52,11 +52,11 @@ namespace Scoreboard.Tourney
             _settings = settings;
             _ui = ui;
 
-            #if DEBUG
+            _baseUrl = settings.TourneyUrl;
+            if (String.IsNullOrWhiteSpace(_baseUrl))
+            {
                 _baseUrl = "http://localhost:8000";
-            #else
-                _baseUrl = settings.TourneyUrl;
-            #endif                        
+            }
 
             if (Tourney._httpClient == null)
             {
@@ -179,6 +179,17 @@ namespace Scoreboard.Tourney
             }
         }
 
+        private static string GetClientSecretsPath()
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "client_secrets.json");
+            if (File.Exists(path))
+            {
+                return path;
+            }
+
+            return "client_secrets.json";
+        }
+
         public void Authenticate()
         {
             // Check if previously logged in.
@@ -190,7 +201,7 @@ namespace Scoreboard.Tourney
             // If still not logged in Log In.
             if (!_authenticated)
             {                                 
-                using FileStream stream = new FileStream("client_secrets.json", FileMode.Open, FileAccess.Read);
+                using FileStream stream = new FileStream(GetClientSecretsPath(), FileMode.Open, FileAccess.Read);
                 var clientSecrets = GoogleClientSecrets.FromStream(stream).Secrets;
                 var scopes = new[] { "profile", "email" };
                 var user = "profile2";
@@ -320,8 +331,15 @@ namespace Scoreboard.Tourney
             authenticateWorker.DoWork += delegate {
                 if (!_authenticated) Authenticate();                
             };
-            authenticateWorker.RunWorkerCompleted += delegate
+            authenticateWorker.RunWorkerCompleted += delegate (object sender, RunWorkerCompletedEventArgs e)
             {
+                if (e.Error != null)
+                {
+                    _ui.HideProcessing();
+                    _ui.ShowMessage("Unable to authenticate with Tourney: " + e.Error.Message);
+                    return;
+                }
+
                 if (_authenticated)
                 {
                     // List Tournaments
@@ -331,9 +349,14 @@ namespace Scoreboard.Tourney
                     listWorker.DoWork += delegate {
                         _tournaments = GetRequestAsJObject("/data/tournaments?admin=1");
                     };
-                    listWorker.RunWorkerCompleted += delegate
+                    listWorker.RunWorkerCompleted += delegate (object sender, RunWorkerCompletedEventArgs e)
                     {
                         _ui.HideProcessing();
+                        if (e.Error != null)
+                        {
+                            _ui.ShowMessage("Unable to list Tournaments: " + e.Error.Message);
+                            return;
+                        }
                         if (_tournaments != null)
                         {
                             SelectTournament();
@@ -370,9 +393,14 @@ namespace Scoreboard.Tourney
                 worker.DoWork += delegate {
                     _tournament = GetRequestAsJObject("/data/tournament/" + _tournamentId);
                 };
-                worker.RunWorkerCompleted += delegate
+                worker.RunWorkerCompleted += delegate (object sender, RunWorkerCompletedEventArgs e)
                 {
                     _ui.HideProcessing();
+                    if (e.Error != null)
+                    {
+                        _ui.ShowMessage("Unable to list Games: " + e.Error.Message);
+                        return;
+                    }
                     if (_tournament != null)
                     {
                         SelectPitch();
