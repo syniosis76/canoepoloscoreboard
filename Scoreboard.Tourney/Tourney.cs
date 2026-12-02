@@ -52,11 +52,11 @@ namespace Scoreboard.Tourney
             _settings = settings;
             _ui = ui;
 
-            _baseUrl = settings.TourneyUrl;
-            if (String.IsNullOrWhiteSpace(_baseUrl))
-            {
+            #if DEBUG
                 _baseUrl = "http://localhost:8000";
-            }
+            #else
+                _baseUrl = settings.TourneyUrl;
+            #endif
 
             if (Tourney._httpClient == null)
             {

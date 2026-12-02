@@ -60,20 +60,15 @@ public class TourneyTests
     }
 
     [Fact]
-    public void Constructor_UsesConfiguredTourneyUrl()
+    public void Constructor_SelectsBaseUrlForBuildConfiguration()
     {
         var settings = new FakeSettings { TourneyUrl = "https://tourney.example" };
         var tourney = new TourneyType(new FakeGamesImport(), settings, new FakeTourneyUi());
 
-        GetBaseUrl(tourney).Should().Be("https://tourney.example");
-    }
-
-    [Fact]
-    public void Constructor_WithBlankUrl_FallsBackToLocalhost()
-    {
-        var settings = new FakeSettings { TourneyUrl = string.Empty };
-        var tourney = new TourneyType(new FakeGamesImport(), settings, new FakeTourneyUi());
-
+#if DEBUG
         GetBaseUrl(tourney).Should().Be("http://localhost:8000");
+#else
+        GetBaseUrl(tourney).Should().Be("https://tourney.example");
+#endif
     }
 }
