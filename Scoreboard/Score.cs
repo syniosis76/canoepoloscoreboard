@@ -11,6 +11,7 @@ using System.Drawing;
 using System.Xml.Serialization;
 using Utilities;
 using Scoreboard.Web;
+using Scoreboard.Proto;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using Scoreboard.Contracts;

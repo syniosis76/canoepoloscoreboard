@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Websocket.Client;
 using System.Net.Http;
 
-namespace Scoreboard
+namespace Scoreboard.Proto
 {
     public class ProtoSlave
     {
@@ -180,14 +180,7 @@ namespace Scoreboard
         {
           ThreadPool.QueueUserWorkItem(delegate
           {
-              if (game is SwappedGame swapped)
-              {
-                  SendGame(swapped, sendAll);
-              }
-              else if (game is Game g)
-              {
-                  SendGame(g, sendAll);
-              }
+              SendGame(game, sendAll);
           }, null);
         }
 
