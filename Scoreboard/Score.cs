@@ -15,6 +15,7 @@ using Scoreboard.Proto;
 using Scoreboard.Audio;
 using Scoreboard.Gameplay;
 using Scoreboard.Presentation;
+using Scoreboard.Scheduling;
 using Scoreboard.Tourney;
 using TourneyType = Scoreboard.Tourney.Tourney;
 using System.Windows.Input;
@@ -48,6 +49,8 @@ namespace Scoreboard
         {
             get { return _games; }
         }
+
+        private readonly GameSetRunner _gameSetRunner = new GameSetRunner();
 
         IGameDisplay IScoreboardServerContext.CurrentOrEndedGame
         {
@@ -285,14 +288,7 @@ namespace Scoreboard
 
         private Game GetNextGame()
         {
-            int nextGameIndex = CurrentGameIndex + 1;
-
-            if (nextGameIndex < Games.Count)
-            {
-                return Games[nextGameIndex];
-            }
-
-            return null;
+            return _gameSetRunner.Next(Games, CurrentGameIndex);
         }
 
         private String _gameCaption;
@@ -1536,19 +1532,7 @@ namespace Scoreboard
 
         protected void SelectCurrentGame(int startIndex)
         {
-            DateTime now = _timeService.Now;
-
-            int gameIndex = startIndex;
-            while (gameIndex < Games.Count)
-            {
-                Game game = Games[gameIndex];
-                if (now < game.Periods.EndTime)
-                {                    
-                    break;
-                }
-                gameIndex++;                
-            }
-            CurrentGameIndex = gameIndex;
+            CurrentGameIndex = _gameSetRunner.SelectIndex(Games, startIndex, _timeService.Now);
         }
 
         public TimeSpan? TimeRemaining
