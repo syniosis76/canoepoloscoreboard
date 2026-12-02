@@ -369,6 +369,7 @@
     <ProjectReference Include="..\Scoreboard.Proto\Scoreboard.Proto.csproj" />
     <ProjectReference Include="..\Scoreboard.Tourney\Scoreboard.Tourney.csproj" />
     <ProjectReference Include="..\Scoreboard.Audio\Scoreboard.Audio.csproj" />
+    <ProjectReference Include="..\Scoreboard.Gameplay\Scoreboard.Gameplay.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />

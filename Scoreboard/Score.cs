@@ -13,6 +13,7 @@ using Utilities;
 using Scoreboard.Web;
 using Scoreboard.Proto;
 using Scoreboard.Audio;
+using Scoreboard.Gameplay;
 using Scoreboard.Tourney;
 using TourneyType = Scoreboard.Tourney.Tourney;
 using System.Windows.Input;
@@ -397,6 +398,10 @@ namespace Scoreboard
                 if (!_shotClockTimeLimit.Equals(value))
                 {
                     _shotClockTimeLimit = value;
+                    if (_shotClock != null)
+                    {
+                        _shotClock.TimeLimit = _shotClockTimeLimit;
+                    }
                     if (Properties.Settings.Default.ShotClockTimeLimit != _shotClockTimeLimit)
                     {
                         Properties.Settings.Default.ShotClockTimeLimit = _shotClockTimeLimit;
@@ -673,20 +678,20 @@ namespace Scoreboard
             }
         }
 
-        private bool _decrementShotTime = false;
-        private int _shotTime = 0;
+        private readonly ShotClock _shotClock;
+
         public int ShotTime
         {
             get
-            {              
-                return _shotTime;                
+            {
+                return _shotClock.Time;
             }
             set
             {
                 int shotTime = Math.Max(0, value);
-                if (_shotTime != shotTime)
+                if (_shotClock.Time != shotTime)
                 {
-                    _shotTime = shotTime;
+                    _shotClock.SetTime(shotTime);
                     NotifyPropertyChanged("ShotTime");
                     NotifyPropertyChanged("ShotDisplayTime");
                     ShowOrHideShotClock();
@@ -698,7 +703,7 @@ namespace Scoreboard
         {
             get
             {
-                if (SecondsRemaining < _shotTime)
+                if (SecondsRemaining < _shotClock.Time)
                 {
                     double seconds = (int)SecondsRemaining;
                     if (SecondsRemaining - seconds > 0.5)
@@ -708,7 +713,7 @@ namespace Scoreboard
                     
                     return (int)seconds;
                 }                
-                return _shotTime;                
+                return _shotClock.Time;                
             }
         }
 
@@ -734,37 +739,19 @@ namespace Scoreboard
             }
         }
 
-        private int _lastShotResetTime = 0;
         public int LastShotResetTime
         {
             get
             {
-                return _lastShotResetTime;
-            }
-            set
-            {
-                if (_lastShotResetTime != value)
-                {
-                    _lastShotResetTime = value;
-                    NotifyPropertyChanged("LastShotResetTime");
-                }
+                return _shotClock.LastResetTime;
             }
         }
 
-        private Visibility _lastShotResetVisible = Visibility.Collapsed;
         public Visibility LastShotResetVisible
         {
             get
             {
-                return _lastShotResetVisible;
-            }
-            set
-            {
-                if (_lastShotResetVisible != value)
-                {
-                    _lastShotResetVisible = value;
-                    NotifyPropertyChanged("LastShotResetVisible");
-                }
+                return _shotClock.CanUndo ? Visibility.Visible : Visibility.Collapsed;
             }
         }
 
@@ -779,18 +766,12 @@ namespace Scoreboard
         public void ResetShotTime(int seconds)
         {
             ShotTimeVisible = Visibility.Visible;
-            int previousShotTime = ShotTime;
-
-            // Remember the time the clock was at so it can be restored. A value at the full
-            // limit or zero is ignored, which leaves any previously stored time as-is.
-            if (previousShotTime != 0 && previousShotTime != ShotClockTimeLimit)
-            {
-                LastShotResetTime = previousShotTime;
-                LastShotResetVisible = Visibility.Visible;
-            }
-
-            _decrementShotTime = false;
-            ShotTime = seconds;
+            _shotClock.Reset(seconds);
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            NotifyPropertyChanged("LastShotResetTime");
+            NotifyPropertyChanged("LastShotResetVisible");
+            ShowOrHideShotClock();
             if (CurrentGame != null)
             {
                 SendGame(false);
@@ -812,9 +793,12 @@ namespace Scoreboard
         public void UndoShotReset()
         {
             ShotTimeVisible = Visibility.Visible;
-            _decrementShotTime = false;
-            ShotTime = LastShotResetTime;
-            LastShotResetVisible = Visibility.Collapsed;
+            _shotClock.Undo();
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            NotifyPropertyChanged("LastShotResetTime");
+            NotifyPropertyChanged("LastShotResetVisible");
+            ShowOrHideShotClock();
             if (CurrentGame != null)
             {
                 SendGame(false);
@@ -824,8 +808,10 @@ namespace Scoreboard
 
         public void StopShotTime()
         {
-            _decrementShotTime = false;
-            ShotTime = 0;
+            _shotClock.Stop();
+            NotifyPropertyChanged("ShotTime");
+            NotifyPropertyChanged("ShotDisplayTime");
+            ShowOrHideShotClock();
         }
 
         public void PauseResumeShotTime()
@@ -833,10 +819,11 @@ namespace Scoreboard
             ShotTimeVisible = Visibility.Visible;
             if (CurrentGame != null && CurrentGame.Periods.CurrentPeriod != null && CurrentGame.Periods.CurrentPeriod.Status == GamePeriodStatus.Active)
             {
-                _decrementShotTime = !_decrementShotTime;
-                if (_decrementShotTime)
+                bool running = !_shotClock.IsRunning;
+                _shotClock.SetRunning(running);
+                if (running)
                 {
-                    if (ShotTime <= 0)
+                    if (_shotClock.Time <= 0)
                     {
                         ShotTime = ShotClockTimeLimit;
                     }
@@ -851,9 +838,12 @@ namespace Scoreboard
 
         public void IncrementShotTime()
         {
-            if (ShotTime < 60)
+            int previous = _shotClock.Time;
+            _shotClock.Increment(60);
+            if (_shotClock.Time != previous)
             {
-                ShotTime++;
+                NotifyPropertyChanged("ShotTime");
+                NotifyPropertyChanged("ShotDisplayTime");
             }
         }
 
@@ -981,6 +971,7 @@ namespace Scoreboard
             _audio = new GameAudio();
             RecordGoalScorers = Properties.Settings.Default.RecordGoalScorers;
             ShowShotClock = Properties.Settings.Default.ShowShotClock;
+            _shotClock = new ShotClock(Properties.Settings.Default.ShotClockTimeLimit);
             ShotClockTimeLimit = Properties.Settings.Default.ShotClockTimeLimit;
             ShortShotClockTimeLimit = Properties.Settings.Default.ShortShotClockTimeLimit;
             ShowShortShotClock = Properties.Settings.Default.ShowShortShotClock;
@@ -1599,7 +1590,7 @@ namespace Scoreboard
                     TimeSpan remaining = CurrentGame.Periods.CurrentPeriod.TimeRemaining;
 
                     int oldShotTime = ShotTime;
-                    if (_decrementShotTime)
+                    if (_shotClock.IsRunning)
                     {
                         ShotTime--;
                     }
@@ -1661,7 +1652,7 @@ namespace Scoreboard
                         {
                             if (oldShotTime == 1 && ShotTime == 0)
                             {
-                                _decrementShotTime = false;                                
+                                _shotClock.SetRunning(false);
                                 _protoSlave?.PlaySiren();
                                 _audio.PlayShotClockEnd();
                                 if (CurrentGame != null)
